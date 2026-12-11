@@ -1,6 +1,7 @@
 import { FormEvent, useRef, useState } from 'react'
 import Slide from '../Slide'
 import { Avatar } from '../Avatar'
+import ConfirmDialog from '../ConfirmDialog'
 import type { Chore, Member, Rpc } from '../types'
 
 function WhoSelect({ id, value, onChange, members, me }: { id: string; value: string; onChange: (v: string) => void; members: Member[]; me: string }) {
@@ -39,7 +40,7 @@ export default function Chores({ chores, members, me, isOwner, name, rpc, goConf
     }
   }
   const save = async (id: string) => { if (await rpc('edit_chore', { c_id: id, c_name: editName.trim(), assignee: editWho })) setEditing(null) }
-  const remove = async (c: Chore) => { if (confirm(`Hapus tugas "${c.name}"?`)) await rpc('delete_chore', { c_id: c.id }) }
+  const [toDelete, setToDelete] = useState<Chore | null>(null)
 
   const chip = (c: Chore) => {
     if (c.status === 'proposed') return <span className="chip wait">Menunggu {otherName} menerima</span>
@@ -78,7 +79,7 @@ export default function Chores({ chores, members, me, isOwner, name, rpc, goConf
                 {isOwner && (
                   <div className="row links">
                     <button className="linkbtn" onClick={() => { setEditing(c.id); setEditName(c.name); setEditWho(c.turn_user) }}>Ubah</button>
-                    <button className="linkbtn danger" onClick={() => remove(c)}>Hapus</button>
+                    <button className="linkbtn danger" onClick={() => setToDelete(c)}>Hapus</button>
                   </div>
                 )}
               </>
@@ -97,6 +98,9 @@ export default function Chores({ chores, members, me, isOwner, name, rpc, goConf
           </form>
         </details>
       )}
+      <ConfirmDialog open={!!toDelete} title="Hapus tugas?" confirmLabel="Ya, hapus" onClose={() => setToDelete(null)} onConfirm={() => toDelete && rpc('delete_chore', { c_id: toDelete.id })}>
+        <p>Tugas <strong>{toDelete?.name}</strong> akan hilang dari daftar kalian berdua. Riwayat yang sudah tercatat tetap ada.</p>
+      </ConfirmDialog>
     </section>
   )
 }

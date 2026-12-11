@@ -144,6 +144,8 @@ Indonesian, informal, short. Say "giliran kamu", never "assigned". No blame word
 - Slide-to-confirm: a track with a draggable thumb, in the style of ride-hailing driver apps. While dragging, a fill grows behind the thumb, the label fades out and a halo widens around the thumb. Releasing past 88% snaps the thumb to the end, swaps the arrow for a check, bursts a ring, shows a short done label (`motion.confirm`) and vibrates where supported. Releasing earlier springs back. At rest the label shimmers and three chevrons pulse. Enter or Space on the thumb completes it, so it stays keyboard accessible.
 - Password field: show/hide toggle at the right edge, live checklist of rules (12+ characters, lowercase, uppercase, number, special character) and a repeat field.
 - Avatar: round character, cowok on the green container and cewek on the terracotta container. One of each per house. Shown beside names in turn chips, the member list and the fairness legend.
+- Header: logo mark, a small "Rumah" label over the house name on the left, and a profile pill on the right (greeting, name, avatar) that opens the Rumah tab.
+- Confirm dialog: native `<dialog>` with dimmed backdrop, Batal (focused first) and a red destructive action. Used for deleting a chore and the one-time username change. Never use the browser `confirm()`.
 - Add-task disclosure: a round plus icon that turns into a minus when open.
 - Chore card: name, a turn chip, and one action area.
 - Fairness bar: two stacked segments per chore, one per person, labeled with counts.

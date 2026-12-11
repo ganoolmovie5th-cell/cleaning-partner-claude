@@ -36,7 +36,7 @@ export default function Home({ session }: { session: Session }) {
   const load = useCallback(async () => {
     const [h, m, c, l] = await Promise.all([
       supabase.from('households').select('id,name,invite_code').maybeSingle(),
-      supabase.from('members').select('user_id,display_name,username,role,gender').order('created_at'),
+      supabase.from('members').select('user_id,display_name,username,role,gender,username_changed').order('created_at'),
       supabase.from('chores').select('id,name,turn_user,status').order('created_at'),
       supabase.from('logs').select('id,chore_name,done_by,confirmed_by,created_at').order('created_at', { ascending: false }).limit(300),
     ])
@@ -83,10 +83,17 @@ export default function Home({ session }: { session: Session }) {
   return (
     <>
       <header className="topbar">
-        <div className="row">
-          <Logo />
-          <div><h1 className="house">{house.name}</h1><p className="caption muted row" style={{ gap: 6 }}><Avatar gender={meMember?.gender} size={18} />Halo, {meMember?.display_name}</p></div>
+        <div className="row grow">
+          <Logo size={36} />
+          <div className="grow">
+            <p className="caption muted">Rumah</p>
+            <h1 className="house">{house.name}</h1>
+          </div>
         </div>
+        <button type="button" className="me" onClick={() => setTab('rumah')} aria-label={`Profil ${meMember?.display_name ?? ''}`}>
+          <span className="me-text"><span className="caption muted">Halo,</span><strong>{meMember?.display_name}</strong></span>
+          <Avatar gender={meMember?.gender} size={36} />
+        </button>
       </header>
       <nav className="tabbar" aria-label="Menu utama">
         <div className="tabs" role="tablist">

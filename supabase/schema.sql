@@ -44,6 +44,7 @@ update members set role = 'owner'
     and not exists (select 1 from members x where x.household_id = members.household_id and x.role = 'owner');
 alter table members add column if not exists gender text check (gender in ('cowok', 'cewek'));
 create unique index if not exists members_gender_per_house on members (household_id, gender) where gender is not null;
+alter table members add column if not exists username_changed boolean not null default false;
 alter table members alter column username set not null;
 alter table members drop constraint if exists members_username_fmt;
 alter table members add constraint members_username_fmt check (username ~ '^[a-z0-9_]{3,20}$');
@@ -137,6 +138,25 @@ create or replace function email_for_username(u text) returns text
 language sql stable security definer set search_path = public, auth as $$
   select au.email::text from members m join auth.users au on au.id = m.user_id where lower(m.username) = lower(trim(u))
 $$;
+
+-- Cek username sebelum dipakai. Hanya untuk user yang sudah login.
+create or replace function username_available(u text) returns boolean
+language sql stable security definer set search_path = public as $$
+  select not exists (select 1 from members where lower(username) = lower(trim(u)) and user_id <> auth.uid())
+$$;
+
+-- Ganti username, hanya sekali selamanya.
+create or replace function change_username(u text) returns void
+language plpgsql security definer set search_path = public as $$
+declare uname text := lower(trim(u));
+begin
+  if (select username_changed from members where user_id = auth.uid()) then raise exception 'Username hanya bisa diganti sekali'; end if;
+  if uname !~ '^[a-z0-9_]{3,20}$' then raise exception 'Username 3-20 karakter: huruf kecil, angka, atau _'; end if;
+  if exists (select 1 from members where lower(username) = uname and user_id <> auth.uid()) then raise exception 'Username sudah dipakai'; end if;
+  update members set username = uname, username_changed = true where user_id = auth.uid();
+  if not found then raise exception 'Belum punya rumah'; end if;
+exception when unique_violation then raise exception 'Username sudah dipakai';
+end $$;
 
 create or replace function rename_household(h_name text) returns void
 language plpgsql security definer set search_path = public as $$

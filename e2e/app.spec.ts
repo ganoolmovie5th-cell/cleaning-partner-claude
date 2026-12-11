@@ -3,8 +3,8 @@ import { expect, Page, test } from '@playwright/test'
 const OWNER = '11111111-1111-1111-1111-111111111111'
 const PARTNER = '22222222-2222-2222-2222-222222222222'
 const members = [
-  { user_id: OWNER, display_name: 'Aku', username: 'aku', role: 'owner', gender: 'cowok' },
-  { user_id: PARTNER, display_name: 'Dia', username: 'dia', role: 'member', gender: 'cewek' },
+  { user_id: OWNER, display_name: 'Aku', username: 'aku', role: 'owner', gender: 'cowok', username_changed: false },
+  { user_id: PARTNER, display_name: 'Dia', username: 'dia', role: 'member', gender: 'cewek', username_changed: true },
 ]
 const chores = [
   { id: 'c1', name: 'Menyapu', turn_user: OWNER, status: 'todo' },
@@ -186,4 +186,53 @@ test('database lama: pesan jelas kalau kolom belum ada', async ({ page }) => {
   await page.route('**/rest/v1/members*', (r) => r.fulfill({ status: 400, contentType: 'application/json', body: JSON.stringify({ code: '42703', message: 'column members.gender does not exist' }) }))
   await page.goto('/')
   await expect(page.getByText(/Database belum diperbarui/)).toBeVisible()
+})
+
+test('hapus tugas lewat popup, bukan confirm() bawaan browser', async ({ page }) => {
+  const calls = await mock(page, OWNER)
+  let nativeDialog = false
+  page.on('dialog', (d) => { nativeDialog = true; d.dismiss() })
+  await page.goto('/')
+  await page.getByRole('button', { name: 'Hapus' }).first().click()
+  const dlg = page.getByRole('dialog', { name: 'Hapus tugas?' })
+  await expect(dlg).toBeVisible()
+  await dlg.getByRole('button', { name: 'Batal' }).click()
+  await expect(dlg).toBeHidden()
+  expect(calls).not.toContain('delete_chore')
+  await page.getByRole('button', { name: 'Hapus' }).first().click()
+  await dlg.getByRole('button', { name: 'Ya, hapus' }).click()
+  await expect.poll(() => calls).toContain('delete_chore')
+  expect(nativeDialog).toBe(false)
+})
+
+test('username: cek ketersediaan, konfirmasi sekali, partner yang sudah ganti tidak bisa lagi', async ({ page }) => {
+  const calls = await mock(page, OWNER)
+  await page.unroute('**/rest/v1/rpc/*')
+  await page.route('**/rest/v1/rpc/*', async (r) => {
+    const fn = new URL(r.request().url()).pathname.split('/').pop()!
+    calls.push(fn)
+    const body = fn === 'username_available' ? JSON.parse(r.request().postData() ?? '{}').u !== 'dia' : null
+    await r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(body) })
+  })
+  await page.goto('/')
+  await page.getByRole('tab', { name: 'Rumah' }).click()
+  await page.getByRole('button', { name: 'Ganti username' }).click()
+  const input = page.getByLabel('Username baru')
+  await input.fill('dia')
+  await expect(page.getByText('Username sudah dipakai orang lain.')).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Simpan', exact: true }).last()).toBeDisabled()
+  await input.fill('Goler!')
+  await expect(input).toHaveValue('goler')
+  await expect(page.getByText('Username tersedia.')).toBeVisible()
+  await page.getByRole('button', { name: 'Simpan', exact: true }).last().click()
+  await page.getByRole('dialog', { name: 'Ganti username?' }).getByRole('button', { name: 'Ya, ganti' }).click()
+  await expect.poll(() => calls).toContain('change_username')
+})
+
+test('partner yang sudah pernah ganti username tidak melihat tombol ganti', async ({ page }) => {
+  await mock(page, PARTNER)
+  await page.goto('/')
+  await page.getByRole('tab', { name: 'Rumah' }).click()
+  await expect(page.getByText(/Sudah pernah diganti/)).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Ganti username' })).toHaveCount(0)
 })
