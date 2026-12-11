@@ -7,6 +7,7 @@ import Login from './pages/Login'
 import Privacy from './pages/Privacy'
 import NotFound from './pages/NotFound'
 import Home from './pages/Home'
+import Reset from './pages/Reset'
 
 export function Footer() {
   return (
@@ -32,6 +33,7 @@ export default function App() {
     <Routes>
       <Route path="/" element={session ? <Home session={session} /> : <Landing />} />
       <Route path="/masuk" element={<Login session={session} />} />
+      <Route path="/reset" element={<Reset session={session} />} />
       <Route path="/privasi" element={<Privacy />} />
       <Route path="*" element={<NotFound />} />
     </Routes>

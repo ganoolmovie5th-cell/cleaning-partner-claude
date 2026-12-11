@@ -1,15 +1,15 @@
-import { Link } from 'react-router-dom'
 import { useMeta } from '../meta'
+import Logo from '../Logo'
 
 export default function Privacy() {
   useMeta('Kebijakan privasi | Gantian', 'Data apa yang disimpan Gantian, di mana disimpan, dan siapa yang bisa melihatnya.')
   return (
     <main className="page">
-      <Link to="/" className="brand">Gantian</Link>
+      <Logo />
       <h1>Kebijakan privasi</h1>
       <div className="card">
         <h3>Data yang disimpan</h3>
-        <p>Email, kata sandi (disimpan dalam bentuk hash oleh Supabase Auth), nama tampilan, daftar tugas rumah, dan riwayat penyelesaian tugas.</p>
+        <p>Email, kata sandi (disimpan dalam bentuk hash oleh Supabase Auth), nama tampilan, username, daftar tugas rumah, dan riwayat penyelesaian tugas.</p>
       </div>
       <div className="card">
         <h3>Siapa yang bisa melihat</h3>
@@ -17,7 +17,7 @@ export default function Privacy() {
       </div>
       <div className="card">
         <h3>Pihak ketiga</h3>
-        <p>Supabase menyimpan akun dan data. Vercel menjalankan situs dan menghitung kunjungan lewat Vercel Analytics tanpa cookie pelacak lintas situs. Tidak ada iklan dan data tidak dijual.</p>
+        <p>Supabase menyimpan akun dan data. Kalau kamu masuk dengan Google, Google membagikan email dan nama akunmu ke Gantian, dan kami tidak membaca data Google lainnya. Vercel menjalankan situs dan menghitung kunjungan lewat Vercel Analytics tanpa cookie pelacak lintas situs. Tidak ada iklan dan data tidak dijual.</p>
       </div>
       <div className="card">
         <h3>Hapus data</h3>

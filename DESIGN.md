@@ -59,6 +59,7 @@ spacing:
 motion:
   fast: 150ms
   base: 240ms
+  confirm: 700ms
 components:
   button-primary:
     backgroundColor: "{colors.primary}"
@@ -118,7 +119,7 @@ Nunito throughout. Rounded terminals feel friendly without being childish. Weigh
 
 ## Layout
 
-Single column, max width 640px, centered. Bottom tab bar on mobile with four tabs: Tugas, Konfirmasi, Riwayat, Adil. Same tabs sit in a top row on desktop. Touch targets are at least 44px.
+Single column, max width 640px, centered. Four tabs, each with an icon: Tugas (the rota), Konfirmasi (everything waiting on you), Riwayat (fairness count plus history), Rumah (house name, members, invite code, logout). On mobile the tab bar is fixed to the bottom so the thumb reaches it. On desktop it sticks to the top. The logo mark replaces the wordmark at top left and links home. Touch targets are at least 44px. Only the house owner sees add, edit and delete controls.
 
 ## Elevation & Depth
 
@@ -138,7 +139,9 @@ Indonesian, informal, short. Say "giliran kamu", never "assigned". No blame word
 
 ## Components
 
-- Slide-to-confirm: a track with a draggable thumb. Reaching the end triggers the action. Also operable with keyboard (Enter or Space on the thumb) so it stays accessible.
+- Slide-to-confirm: a track with a draggable thumb, in the style of ride-hailing driver apps. While dragging, a fill grows behind the thumb, the label fades out and a halo widens around the thumb. Releasing past 88% snaps the thumb to the end, swaps the arrow for a check, bursts a ring, shows a short done label (`motion.confirm`) and vibrates where supported. Releasing earlier springs back. At rest the label shimmers and three chevrons pulse. Enter or Space on the thumb completes it, so it stays keyboard accessible.
+- Password field: show/hide toggle at the right edge, live checklist of rules (12+ characters, lowercase, uppercase, number, special character) and a repeat field.
+- Add-task disclosure: a round plus icon that turns into a minus when open.
 - Chore card: name, a turn chip, and one action area.
 - Fairness bar: two stacked segments per chore, one per person, labeled with counts.
 

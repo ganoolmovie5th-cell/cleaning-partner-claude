@@ -1,4 +1,4 @@
--- Jalankan sekali di Supabase: SQL Editor > New query > paste > Run.
+-- Aman dijalankan berulang. Supabase: SQL Editor > New query > paste > Run.
 
 create table if not exists households (
   id uuid primary key default gen_random_uuid(),
@@ -35,9 +35,28 @@ create table if not exists logs (
 create index if not exists chores_household_idx on chores (household_id);
 create index if not exists logs_household_idx on logs (household_id, created_at desc);
 
+-- ===== Migrasi v2: peran pemilik/anggota, username, status tugas baru =====
+alter table members add column if not exists role text not null default 'member' check (role in ('owner', 'member'));
+alter table members add column if not exists username text;
+update members set username = 'user' || substr(replace(user_id::text, '-', ''), 1, 8) where username is null;
+update members set role = 'owner'
+  where user_id in (select distinct on (household_id) user_id from members order by household_id, created_at)
+    and not exists (select 1 from members x where x.household_id = members.household_id and x.role = 'owner');
+alter table members alter column username set not null;
+alter table members drop constraint if exists members_username_fmt;
+alter table members add constraint members_username_fmt check (username ~ '^[a-z0-9_]{3,20}$');
+create unique index if not exists members_username_key on members (lower(username));
+alter table chores drop constraint if exists chores_status_check;
+alter table chores add constraint chores_status_check check (status in ('todo', 'awaiting', 'proposed', 'rejected'));
+
 create or replace function my_household() returns uuid
 language sql stable security definer set search_path = public as $$
   select household_id from members where user_id = auth.uid()
+$$;
+
+create or replace function is_owner() returns boolean
+language sql stable security definer set search_path = public as $$
+  select coalesce((select role = 'owner' from members where user_id = auth.uid()), false)
 $$;
 
 -- RLS: baca hanya data rumah sendiri. Semua perubahan lewat fungsi di bawah.
@@ -54,51 +73,102 @@ drop policy if exists l_select on logs;
 create policy h_select on households for select to authenticated using (id = my_household());
 create policy m_select on members for select to authenticated using (household_id = my_household());
 create policy c_select on chores for select to authenticated using (household_id = my_household());
-create policy c_delete on chores for delete to authenticated using (household_id = my_household());
 create policy l_select on logs for select to authenticated using (household_id = my_household());
 
 revoke all on households, members, chores, logs from anon, authenticated;
 grant select on households, members, chores, logs to authenticated;
-grant delete on chores to authenticated;
 
-create or replace function create_household(h_name text, d_name text) returns text
+drop function if exists create_household(text, text);
+drop function if exists join_household(text, text);
+
+create or replace function create_household(h_name text, d_name text, u_name text) returns text
 language plpgsql security definer set search_path = public as $$
-declare hid uuid; code text;
+declare hid uuid; code text; uname text := lower(trim(u_name));
 begin
   if auth.uid() is null then raise exception 'Belum login'; end if;
   if exists (select 1 from members where user_id = auth.uid()) then raise exception 'Kamu sudah punya rumah'; end if;
-  insert into households (name) values (h_name) returning id, invite_code into hid, code;
-  insert into members (user_id, household_id, display_name) values (auth.uid(), hid, d_name);
+  if uname !~ '^[a-z0-9_]{3,20}$' then raise exception 'Username 3-20 karakter: huruf kecil, angka, atau _'; end if;
+  insert into households (name) values (trim(h_name)) returning id, invite_code into hid, code;
+  insert into members (user_id, household_id, display_name, username, role) values (auth.uid(), hid, trim(d_name), uname, 'owner');
   return code;
+exception when unique_violation then raise exception 'Username sudah dipakai';
 end $$;
 
-create or replace function join_household(code text, d_name text) returns void
+create or replace function join_household(code text, d_name text, u_name text) returns void
 language plpgsql security definer set search_path = public as $$
-declare hid uuid;
+declare hid uuid; uname text := lower(trim(u_name));
 begin
   if auth.uid() is null then raise exception 'Belum login'; end if;
   if exists (select 1 from members where user_id = auth.uid()) then raise exception 'Kamu sudah punya rumah'; end if;
+  if uname !~ '^[a-z0-9_]{3,20}$' then raise exception 'Username 3-20 karakter: huruf kecil, angka, atau _'; end if;
   select id into hid from households where invite_code = lower(trim(code));
   if hid is null then raise exception 'Kode tidak ditemukan'; end if;
   if (select count(*) from members where household_id = hid) >= 2 then raise exception 'Rumah ini sudah berisi 2 orang'; end if;
-  insert into members (user_id, household_id, display_name) values (auth.uid(), hid, d_name);
+  insert into members (user_id, household_id, display_name, username, role) values (auth.uid(), hid, trim(d_name), uname, 'member');
+exception when unique_violation then raise exception 'Username sudah dipakai';
 end $$;
 
+-- Dipakai halaman masuk untuk mengubah username menjadi email.
+create or replace function email_for_username(u text) returns text
+language sql stable security definer set search_path = public, auth as $$
+  select au.email::text from members m join auth.users au on au.id = m.user_id where lower(m.username) = lower(trim(u))
+$$;
+
+create or replace function rename_household(h_name text) returns void
+language plpgsql security definer set search_path = public as $$
+begin
+  if not is_owner() then raise exception 'Hanya pembuat rumah yang boleh mengubah nama rumah'; end if;
+  update households set name = trim(h_name) where id = my_household();
+end $$;
+
+-- Hanya pemilik. Kalau partner sudah ada, tugas berstatus 'proposed' sampai partner menerima.
 create or replace function add_chore(c_name text, assignee uuid) returns void
 language plpgsql security definer set search_path = public as $$
-declare hid uuid := my_household();
+declare hid uuid := my_household(); has_partner boolean;
 begin
-  if hid is null then raise exception 'Belum punya rumah'; end if;
+  if not is_owner() then raise exception 'Hanya pembuat rumah yang boleh menambah tugas'; end if;
   if not exists (select 1 from members where user_id = assignee and household_id = hid) then raise exception 'Orang tidak valid'; end if;
-  insert into chores (household_id, name, turn_user) values (hid, c_name, assignee);
+  select count(*) >= 2 into has_partner from members where household_id = hid;
+  insert into chores (household_id, name, turn_user, status)
+  values (hid, trim(c_name), assignee, case when has_partner then 'proposed' else 'todo' end);
 end $$;
 
 create or replace function edit_chore(c_id uuid, c_name text, assignee uuid) returns void
 language plpgsql security definer set search_path = public as $$
-declare hid uuid := my_household();
+declare hid uuid := my_household(); has_partner boolean; cur text;
 begin
+  if not is_owner() then raise exception 'Hanya pembuat rumah yang boleh mengubah tugas'; end if;
   if not exists (select 1 from members where user_id = assignee and household_id = hid) then raise exception 'Orang tidak valid'; end if;
-  update chores set name = c_name, turn_user = assignee, status = 'todo' where id = c_id and household_id = hid;
+  select status into cur from chores where id = c_id and household_id = hid;
+  if cur is null then raise exception 'Tugas tidak ditemukan'; end if;
+  select count(*) >= 2 into has_partner from members where household_id = hid;
+  update chores set name = trim(c_name), turn_user = assignee,
+    status = case when cur in ('proposed', 'rejected') and has_partner then 'proposed' else 'todo' end
+  where id = c_id;
+end $$;
+
+create or replace function delete_chore(c_id uuid) returns void
+language plpgsql security definer set search_path = public as $$
+begin
+  if not is_owner() then raise exception 'Hanya pembuat rumah yang boleh menghapus tugas'; end if;
+  delete from chores where id = c_id and household_id = my_household();
+end $$;
+
+-- Partner menerima atau menolak tugas baru.
+create or replace function accept_chore(c_id uuid) returns void
+language plpgsql security definer set search_path = public as $$
+begin
+  if is_owner() then raise exception 'Tugas baru diterima oleh partner'; end if;
+  update chores set status = 'todo' where id = c_id and household_id = my_household() and status = 'proposed';
+  if not found then raise exception 'Tidak ada tugas yang perlu diterima'; end if;
+end $$;
+
+create or replace function reject_chore(c_id uuid) returns void
+language plpgsql security definer set search_path = public as $$
+begin
+  if is_owner() then raise exception 'Tugas baru ditolak oleh partner'; end if;
+  update chores set status = 'rejected' where id = c_id and household_id = my_household() and status = 'proposed';
+  if not found then raise exception 'Tidak ada tugas yang perlu ditolak'; end if;
 end $$;
 
 -- Pemilik giliran menandai selesai. Status jadi 'awaiting'.
@@ -135,3 +205,4 @@ end $$;
 
 revoke execute on all functions in schema public from public, anon;
 grant execute on all functions in schema public to authenticated;
+grant execute on function email_for_username(text) to anon;

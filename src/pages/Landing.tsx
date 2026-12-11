@@ -1,20 +1,21 @@
 import { Link } from 'react-router-dom'
 import { Footer } from '../App'
+import Logo from '../Logo'
 import { useMeta } from '../meta'
 
 export default function Landing() {
   useMeta('Gantian: giliran kerjaan rumah berdua, adil tanpa ribut', 'Atur giliran mencuci piring, menyapu, buang sampah, dan tugas rumah lain untuk berdua. Satu selesai, partner konfirmasi, giliran pindah.')
   return (
     <>
-      <header className="topbar"><span className="brand">Gantian</span><Link className="btn small ghost" to="/masuk">Masuk</Link></header>
+      <header className="topbar"><Logo /><Link className="btn small ghost" to="/masuk">Masuk</Link></header>
       <main className="page">
         <section className="hero">
           <h1>Giliran kerjaan rumah, adil tanpa ribut.</h1>
           <p className="muted">Cuci piring, lipat baju, menyapu, buang sampah, beli galon. Setiap tugas punya giliran sendiri dan bergantian terus, jadi tidak ada lagi "kemarin kan aku".</p>
-          <div className="row wrap"><Link className="btn" to="/masuk?daftar=1">Mulai berdua</Link><Link className="btn ghost" to="/masuk">Sudah punya akun</Link></div>
+          <div><Link className="btn" to="/masuk?daftar=1">Mulai berdua</Link></div>
           <div className="card preview" aria-hidden="true">
             <div className="row between"><h3>Menyapu</h3><span className="chip turn">Giliran kamu</span></div>
-            <div className="slide"><div className="slide-label">Geser kalau sudah selesai</div><div className="slide-thumb"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round"><path d="M5 12h14M13 6l6 6-6 6" /></svg></div></div>
+            <div className="slide"><div className="slide-label"><span className="shimmer">Geser kalau sudah selesai</span></div><div className="slide-thumb"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round"><path d="M5 12h14M13 6l6 6-6 6" /></svg></div></div>
           </div>
         </section>
         <section className="card">
