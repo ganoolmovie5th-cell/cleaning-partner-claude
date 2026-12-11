@@ -41,7 +41,9 @@ export default function Home({ session }: { session: Session }) {
       supabase.from('logs').select('id,chore_name,done_by,confirmed_by,created_at').order('created_at', { ascending: false }).limit(300),
     ])
     const e = h.error || m.error || c.error || l.error
-    if (e) setErr(e.message)
+    if (e) setErr(/does not exist|could not find/i.test(e.message)
+      ? 'Database belum diperbarui. Pemilik situs perlu menjalankan ulang supabase/schema.sql di Supabase SQL Editor.'
+      : e.message)
     setHouse(h.data as House | null)
     setMembers((m.data ?? []) as Member[])
     setChores((c.data ?? []) as Chore[])
@@ -86,7 +88,18 @@ export default function Home({ session }: { session: Session }) {
           <div><h1 className="house">{house.name}</h1><p className="caption muted row" style={{ gap: 6 }}><Avatar gender={meMember?.gender} size={18} />Halo, {meMember?.display_name}</p></div>
         </div>
       </header>
-      <main className="page with-tabbar">
+      <nav className="tabbar" aria-label="Menu utama">
+        <div className="tabs" role="tablist">
+          {TABS.map((t) => (
+            <button key={t.key} role="tab" aria-selected={tab === t.key} className="tab" onClick={() => setTab(t.key)}>
+              <Icon name={t.icon} size={22} />
+              <span>{t.label}</span>
+              {t.key === 'konfirmasi' && pending > 0 && <span className="badge" aria-label={`${pending} menunggu`}>{pending}</span>}
+            </button>
+          ))}
+        </div>
+      </nav>
+      <main className="page">
         {isOwner && !partner && (
           <div className="notice stack">
             <span>Partner belum gabung. Kirim kode undangan ini:</span>
@@ -139,17 +152,6 @@ export default function Home({ session }: { session: Session }) {
         {tab === 'rumah' && <Rumah house={house} members={members} me={me} isOwner={!!isOwner} session={session} rpc={rpc} />}
       </main>
 
-      <nav className="tabbar" aria-label="Menu utama">
-        <div className="tabs" role="tablist">
-          {TABS.map((t) => (
-            <button key={t.key} role="tab" aria-selected={tab === t.key} className="tab" onClick={() => setTab(t.key)}>
-              <Icon name={t.icon} size={22} />
-              <span>{t.label}</span>
-              {t.key === 'konfirmasi' && pending > 0 && <span className="badge" aria-label={`${pending} menunggu`}>{pending}</span>}
-            </button>
-          ))}
-        </div>
-      </nav>
       <Footer />
     </>
   )

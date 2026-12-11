@@ -121,7 +121,7 @@ Nunito throughout. Rounded terminals feel friendly without being childish. Weigh
 
 ## Layout
 
-Single column, max width 640px, centered. Four tabs, each with an icon: Tugas (the rota), Konfirmasi (everything waiting on you), Riwayat (fairness count plus history), Rumah (house name, members, invite code, logout). On mobile the tab bar is fixed to the bottom so the thumb reaches it. On desktop it sticks to the top. The logo mark replaces the wordmark at top left and links home. Touch targets are at least 44px. Only the house owner sees add, edit and delete controls.
+Single column, max width 640px, centered. Four tabs, each with an icon: Tugas (the rota), Konfirmasi (everything waiting on you), Riwayat (fairness count plus history), Rumah (house name, members, invite code, logout). The tab bar sits under the header and sticks to the top on every screen size, so the menu always comes before the content. The logo mark replaces the wordmark at top left and links home. Touch targets are at least 44px. Only the house owner sees add, edit and delete controls.
 
 ## Elevation & Depth
 

@@ -4,7 +4,6 @@ import type { Session } from '@supabase/supabase-js'
 import { configured, supabase } from '../supabase'
 import { useMeta } from '../meta'
 import Logo from '../Logo'
-import { GoogleIcon } from '../Icon'
 import { PasswordField, PasswordRules } from '../PasswordField'
 import { passwordOk } from '../password'
 
@@ -46,12 +45,6 @@ export default function Login({ session }: { session: Session | null }) {
     setBusy(false)
   }
 
-  async function google() {
-    setErr('')
-    const { error } = await supabase.auth.signInWithOAuth({ provider: 'google', options: { redirectTo: window.location.origin } })
-    if (error) setErr(error.message)
-  }
-
   return (
     <main className="page">
       <Logo />
@@ -61,8 +54,6 @@ export default function Login({ session }: { session: Session | null }) {
       </div>
       {!configured && <p className="notice">Situs ini belum tersambung ke database. Pemilik situs perlu mengisi VITE_SUPABASE_URL dan VITE_SUPABASE_ANON_KEY.</p>}
       <div className="card">
-        <button type="button" className="btn ghost google" onClick={google}><GoogleIcon />Lanjutkan dengan Google</button>
-        <div className="or"><span>atau pakai {signup ? 'email' : 'email / username'}</span></div>
         <form className="stack" onSubmit={submit}>
           <div className="field">
             <label htmlFor="ident">{signup ? 'Email' : 'Email atau username'}</label>

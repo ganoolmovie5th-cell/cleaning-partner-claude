@@ -47,7 +47,7 @@ test('landing: CTA terlihat, hanya satu jalur masuk, tanpa scroll horizontal', a
 
 test('daftar: aturan kata sandi, konfirmasi, tampil/sembunyi', async ({ page }) => {
   await page.goto('/masuk?daftar=1')
-  await expect(page.getByRole('button', { name: 'Lanjutkan dengan Google' })).toBeVisible()
+  await expect(page.getByRole('button', { name: /Google/ })).toHaveCount(0)
   await page.getByLabel('Email', { exact: true }).fill('a@b.co')
   const pw = page.getByLabel('Kata sandi', { exact: true })
   const again = page.getByLabel('Ulangi kata sandi')
@@ -135,6 +135,7 @@ test('lupa kata sandi: kirim link lalu halaman reset menerima kata sandi baru', 
   await page.getByLabel('Email atau username').fill('a@b.co')
   await page.getByRole('button', { name: 'Kirim link' }).click()
   await expect(page.getByRole('heading', { name: 'Cek emailmu' })).toBeVisible()
+  await expect(page.getByText('a@b.co')).toBeVisible()
   expect(recover.join()).toContain('a@b.co')
 })
 
@@ -166,4 +167,23 @@ test('karakter: tab Rumah menampilkan picker dengan pilihan partner terkunci', a
   await page.getByRole('tab', { name: 'Rumah' }).click()
   await expect(page.getByRole('radio', { name: /Cowok/ })).toBeChecked()
   await expect(page.getByRole('radio', { name: /Cewek/ })).toBeDisabled()
+})
+
+test('pemilik: ubah nama rumah memanggil rename_household, menu tab di atas daftar tugas', async ({ page }) => {
+  const calls = await mock(page, OWNER)
+  await page.goto('/')
+  const tabsY = (await page.getByRole('tablist').boundingBox())!.y
+  const choreY = (await page.getByRole('heading', { name: 'Menyapu' }).boundingBox())!.y
+  expect(tabsY).toBeLessThan(choreY)
+  await page.getByRole('tab', { name: 'Rumah' }).click()
+  await page.getByLabel('Nama rumah').fill('Rumah Baru')
+  await page.getByRole('button', { name: 'Simpan' }).first().click()
+  await expect.poll(() => calls).toContain('rename_household')
+})
+
+test('database lama: pesan jelas kalau kolom belum ada', async ({ page }) => {
+  await mock(page, OWNER)
+  await page.route('**/rest/v1/members*', (r) => r.fulfill({ status: 400, contentType: 'application/json', body: JSON.stringify({ code: '42703', message: 'column members.gender does not exist' }) }))
+  await page.goto('/')
+  await expect(page.getByText(/Database belum diperbarui/)).toBeVisible()
 })

@@ -3,12 +3,13 @@ import { Link } from 'react-router-dom'
 import { supabase } from '../supabase'
 import { useMeta } from '../meta'
 import Logo from '../Logo'
+import { Icon } from '../Icon'
 
 export default function Forgot() {
   useMeta('Lupa kata sandi | Gantian', 'Kirim link untuk membuat kata sandi baru ke email akun Gantian kamu.', true)
   const [ident, setIdent] = useState('')
   const [busy, setBusy] = useState(false)
-  const [sent, setSent] = useState(false)
+  const [sent, setSent] = useState('')
   const [err, setErr] = useState('')
 
   async function submit(e: FormEvent) {
@@ -29,21 +30,25 @@ export default function Forgot() {
         return
       }
     }
-    setSent(true); setBusy(false)
+    setSent(ident.trim()); setBusy(false)
   }
 
   return (
     <main className="page">
       <Logo />
       {sent ? (
-        <>
-          <div className="stack">
-            <h2>Cek emailmu</h2>
-            <p className="muted">Kalau akunnya ada, link untuk membuat kata sandi baru sudah dikirim. Cek juga folder spam. Link hanya berlaku sebentar.</p>
-            <p className="muted">Daftar lewat Google? Kamu tidak punya kata sandi di sini. Masuk saja dengan tombol Google.</p>
-          </div>
-          <div><Link className="btn" to="/masuk">Kembali ke halaman masuk</Link></div>
-        </>
+        <div className="card sent" role="status">
+          <div className="sent-icon"><Icon name="mail" size={30} /></div>
+          <h2>Cek emailmu</h2>
+          <p className="muted">Kalau <span className="email">{sent}</span> terdaftar, kami sudah mengirim link untuk membuat kata sandi baru.</p>
+          <ol>
+            <li>Buka email dari Supabase Auth. Kalau tidak ada, cek folder Spam atau Promosi.</li>
+            <li>Klik link di dalamnya dalam 1 jam.</li>
+            <li>Buat kata sandi baru, lalu kamu langsung masuk.</li>
+          </ol>
+          <Link className="btn" to="/masuk">Kembali ke halaman masuk</Link>
+          <button type="button" className="linkbtn" onClick={() => setSent('')}>Belum dapat email? Kirim ulang</button>
+        </div>
       ) : (
         <>
           <div className="stack">
