@@ -1,0 +1,3 @@
+User-agent: *
+Allow: /
+Sitemap: https://cleaning-partner-claude.vercel.app/sitemap.xml
