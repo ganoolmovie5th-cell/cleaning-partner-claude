@@ -5,8 +5,10 @@ import { useMeta } from '../meta'
 import Slide from '../Slide'
 import Logo from '../Logo'
 import { Icon } from '../Icon'
+import { Avatar } from '../Avatar'
 import { Footer } from '../App'
 import Onboarding from './Onboarding'
+import { GenderGate } from './GenderGate'
 import Chores from './Chores'
 import Rumah, { CopyCode } from './Rumah'
 import type { Chore, House, Log, Member } from '../types'
@@ -34,7 +36,7 @@ export default function Home({ session }: { session: Session }) {
   const load = useCallback(async () => {
     const [h, m, c, l] = await Promise.all([
       supabase.from('households').select('id,name,invite_code').maybeSingle(),
-      supabase.from('members').select('user_id,display_name,username,role').order('created_at'),
+      supabase.from('members').select('user_id,display_name,username,role,gender').order('created_at'),
       supabase.from('chores').select('id,name,turn_user,status').order('created_at'),
       supabase.from('logs').select('id,chore_name,done_by,confirmed_by,created_at').order('created_at', { ascending: false }).limit(300),
     ])
@@ -74,13 +76,14 @@ export default function Home({ session }: { session: Session }) {
 
   if (loading) return <div className="page" aria-busy="true"><div className="skeleton" /><div className="skeleton" /><div className="skeleton" /></div>
   if (!house) return <Onboarding session={session} rpc={rpc} err={err} />
+  if (meMember && !meMember.gender) return <GenderGate taken={partner?.gender ?? null} rpc={rpc} err={err} />
 
   return (
     <>
       <header className="topbar">
         <div className="row">
           <Logo />
-          <div><h1 className="house">{house.name}</h1><p className="caption muted">Halo, {meMember?.display_name}</p></div>
+          <div><h1 className="house">{house.name}</h1><p className="caption muted row" style={{ gap: 6 }}><Avatar gender={meMember?.gender} size={18} />Halo, {meMember?.display_name}</p></div>
         </div>
       </header>
       <main className="page with-tabbar">
@@ -154,6 +157,7 @@ export default function Home({ session }: { session: Session }) {
 
 function Fair({ logs, members, me, name }: { logs: Log[]; members: Member[]; me: string; name: (id: string) => string }) {
   const b = members.find((m) => m.user_id !== me)?.user_id
+  const gOf = (id?: string) => members.find((m) => m.user_id === id)?.gender
   const count = (list: Log[], id?: string) => list.filter((l) => l.done_by === id).length
   const byChore = [...new Set(logs.map((l) => l.chore_name))]
   const row = (title: string, list: Log[]) => {
@@ -165,8 +169,8 @@ function Fair({ logs, members, me, name }: { logs: Log[]; members: Member[]; me:
           <span className="a" style={{ width: `${(ca / t) * 100}%` }} /><span className="b" style={{ width: `${(cb / t) * 100}%` }} />
         </div>
         <div className="legend caption">
-          <span><i className="dot a" />{name(me)}: {ca}</span>
-          <span><i className="dot b" />{b ? name(b) : 'Partner'}: {cb}</span>
+          <span><Avatar gender={gOf(me)} size={18} />{name(me)}: {ca}</span>
+          <span><Avatar gender={gOf(b)} size={18} />{b ? name(b) : 'Partner'}: {cb}</span>
         </div>
       </div>
     )

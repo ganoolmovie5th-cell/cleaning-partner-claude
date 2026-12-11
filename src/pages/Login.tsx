@@ -1,5 +1,5 @@
 import { FormEvent, useState } from 'react'
-import { Navigate, useSearchParams } from 'react-router-dom'
+import { Link, Navigate, useSearchParams } from 'react-router-dom'
 import type { Session } from '@supabase/supabase-js'
 import { configured, supabase } from '../supabase'
 import { useMeta } from '../meta'
@@ -52,14 +52,6 @@ export default function Login({ session }: { session: Session | null }) {
     if (error) setErr(error.message)
   }
 
-  async function forgot() {
-    setErr(''); setInfo('')
-    if (!ident.trim()) { setErr('Isi email atau username dulu, lalu klik Lupa kata sandi.'); return }
-    const email = await toEmail(ident)
-    if (email) await supabase.auth.resetPasswordForEmail(email, { redirectTo: `${window.location.origin}/reset` })
-    setInfo('Kalau akunnya ada, link untuk membuat kata sandi baru sudah dikirim ke emailnya.')
-  }
-
   return (
     <main className="page">
       <Logo />
@@ -82,7 +74,7 @@ export default function Login({ session }: { session: Session | null }) {
             <PasswordField label="Ulangi kata sandi" value={confirm} onChange={setConfirm} autoComplete="new-password" />
             {mismatch && <p className="error" role="alert">Kata sandi belum sama.</p>}
           </>}
-          {!signup && <button type="button" className="linkbtn" style={{ justifySelf: 'start' }} onClick={forgot}>Lupa kata sandi?</button>}
+          {!signup && <Link className="linkbtn" style={{ justifySelf: 'start' }} to="/lupa">Lupa kata sandi?</Link>}
           {err && <p className="error" role="alert">{err}</p>}
           {info && <p className="notice" role="status">{info}</p>}
           <button className="btn" disabled={!canSubmit}>{busy ? 'Sebentar...' : signup ? 'Daftar' : 'Masuk'}</button>

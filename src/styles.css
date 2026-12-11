@@ -14,6 +14,8 @@
   --color-on-surface-muted: #5A625E;
   --color-outline: #D9D1C2;
   --color-error: #B3261E;
+  --color-avatar-skin: #F3C9A5;
+  --color-avatar-hair: #3B2A24;
   --color-on-error: #FFFFFF;
   --font-family: 'Nunito', system-ui, sans-serif;
   --typography-display-size: 40px; --typography-display-weight: 800; --typography-display-line: 46px;
@@ -191,3 +193,21 @@ details.add > summary h3 { margin: 0; color: var(--color-primary); }
 .plus::before { content: '+'; }
 details.add[open] .plus::before { content: '\2212'; }
 details.add > summary:focus-visible { outline-offset: 4px; border-radius: var(--rounded-md); }
+
+.avatar { flex: none; vertical-align: middle; }
+.av-bg-m { fill: var(--color-primary-container); } .av-bg-w { fill: var(--color-secondary-container); } .av-bg-n { fill: var(--color-surface-muted); }
+.av-skin { fill: var(--color-avatar-skin); } .av-hair { fill: var(--color-avatar-hair); } .av-eye { fill: var(--color-on-surface); }
+.av-mouth { stroke: var(--color-on-surface); stroke-width: 1.4; }
+.chip .avatar { margin-left: -8px; margin-right: 6px; }
+.chip { align-items: center; }
+.legend span { display: inline-flex; align-items: center; gap: 6px; }
+.gender { display: grid; grid-template-columns: 1fr 1fr; gap: var(--spacing-sm); }
+.gender-opt { display: grid; justify-items: center; gap: var(--spacing-xs); padding: var(--spacing-md); border: 2px solid var(--color-outline); border-radius: var(--rounded-lg); background: var(--color-surface); color: var(--color-on-surface); font: var(--typography-title-weight) var(--typography-body-size)/1.2 var(--font-family); cursor: pointer; transition: border-color var(--motion-fast), background var(--motion-fast); }
+.gender-opt[aria-checked="true"] { border-color: var(--color-primary); background: var(--color-primary-container); }
+.gender-opt:disabled { opacity: .45; cursor: not-allowed; }
+.label { font-weight: var(--typography-title-weight); }
+a.linkbtn { display: inline-flex; align-items: center; }
+details.plain > summary { list-style: none; cursor: pointer; }
+details.plain > summary::-webkit-details-marker { display: none; }
+details.plain[open] > summary { margin-bottom: var(--spacing-sm); }
+.gender-opt[aria-checked="true"] .avatar circle:first-child { fill: var(--color-surface); }

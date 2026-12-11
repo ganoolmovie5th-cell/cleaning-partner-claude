@@ -42,6 +42,8 @@ update members set username = 'user' || substr(replace(user_id::text, '-', ''), 
 update members set role = 'owner'
   where user_id in (select distinct on (household_id) user_id from members order by household_id, created_at)
     and not exists (select 1 from members x where x.household_id = members.household_id and x.role = 'owner');
+alter table members add column if not exists gender text check (gender in ('cowok', 'cewek'));
+create unique index if not exists members_gender_per_house on members (household_id, gender) where gender is not null;
 alter table members alter column username set not null;
 alter table members drop constraint if exists members_username_fmt;
 alter table members add constraint members_username_fmt check (username ~ '^[a-z0-9_]{3,20}$');
@@ -80,32 +82,54 @@ grant select on households, members, chores, logs to authenticated;
 
 drop function if exists create_household(text, text);
 drop function if exists join_household(text, text);
+drop function if exists create_household(text, text, text);
+drop function if exists join_household(text, text, text);
 
-create or replace function create_household(h_name text, d_name text, u_name text) returns text
+create or replace function create_household(h_name text, d_name text, u_name text, g text) returns text
 language plpgsql security definer set search_path = public as $$
 declare hid uuid; code text; uname text := lower(trim(u_name));
 begin
   if auth.uid() is null then raise exception 'Belum login'; end if;
   if exists (select 1 from members where user_id = auth.uid()) then raise exception 'Kamu sudah punya rumah'; end if;
   if uname !~ '^[a-z0-9_]{3,20}$' then raise exception 'Username 3-20 karakter: huruf kecil, angka, atau _'; end if;
+  if g not in ('cowok', 'cewek') then raise exception 'Pilih karakter cowok atau cewek'; end if;
   insert into households (name) values (trim(h_name)) returning id, invite_code into hid, code;
-  insert into members (user_id, household_id, display_name, username, role) values (auth.uid(), hid, trim(d_name), uname, 'owner');
+  insert into members (user_id, household_id, display_name, username, role, gender) values (auth.uid(), hid, trim(d_name), uname, 'owner', g);
   return code;
 exception when unique_violation then raise exception 'Username sudah dipakai';
 end $$;
 
-create or replace function join_household(code text, d_name text, u_name text) returns void
+create or replace function join_household(code text, d_name text, u_name text, g text) returns void
 language plpgsql security definer set search_path = public as $$
 declare hid uuid; uname text := lower(trim(u_name));
 begin
   if auth.uid() is null then raise exception 'Belum login'; end if;
   if exists (select 1 from members where user_id = auth.uid()) then raise exception 'Kamu sudah punya rumah'; end if;
   if uname !~ '^[a-z0-9_]{3,20}$' then raise exception 'Username 3-20 karakter: huruf kecil, angka, atau _'; end if;
+  if g not in ('cowok', 'cewek') then raise exception 'Pilih karakter cowok atau cewek'; end if;
   select id into hid from households where invite_code = lower(trim(code));
   if hid is null then raise exception 'Kode tidak ditemukan'; end if;
   if (select count(*) from members where household_id = hid) >= 2 then raise exception 'Rumah ini sudah berisi 2 orang'; end if;
-  insert into members (user_id, household_id, display_name, username, role) values (auth.uid(), hid, trim(d_name), uname, 'member');
+  if exists (select 1 from members where household_id = hid and gender = g) then raise exception 'Karakter itu sudah dipilih partnermu. Pilih yang satunya.'; end if;
+  insert into members (user_id, household_id, display_name, username, role, gender) values (auth.uid(), hid, trim(d_name), uname, 'member', g);
 exception when unique_violation then raise exception 'Username sudah dipakai';
+end $$;
+
+-- Karakter yang sudah dipakai di rumah dengan kode ini (untuk menonaktifkan pilihan di form gabung).
+create or replace function gender_for_code(c text) returns text
+language sql stable security definer set search_path = public as $$
+  select m.gender from members m join households h on h.id = m.household_id where h.invite_code = lower(trim(c)) limit 1
+$$;
+
+-- Ganti karakter sendiri. Tidak boleh sama dengan partner.
+create or replace function set_gender(g text) returns void
+language plpgsql security definer set search_path = public as $$
+begin
+  if g not in ('cowok', 'cewek') then raise exception 'Pilih karakter cowok atau cewek'; end if;
+  if exists (select 1 from members where household_id = my_household() and user_id <> auth.uid() and gender = g) then
+    raise exception 'Karakter itu sudah dipilih partnermu. Pilih yang satunya.';
+  end if;
+  update members set gender = g where user_id = auth.uid();
 end $$;
 
 -- Dipakai halaman masuk untuk mengubah username menjadi email.

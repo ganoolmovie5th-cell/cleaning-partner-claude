@@ -1,5 +1,6 @@
 import { FormEvent, useRef, useState } from 'react'
 import Slide from '../Slide'
+import { Avatar } from '../Avatar'
 import type { Chore, Member, Rpc } from '../types'
 
 function WhoSelect({ id, value, onChange, members, me }: { id: string; value: string; onChange: (v: string) => void; members: Member[]; me: string }) {
@@ -44,7 +45,10 @@ export default function Chores({ chores, members, me, isOwner, name, rpc, goConf
     if (c.status === 'proposed') return <span className="chip wait">Menunggu {otherName} menerima</span>
     if (c.status === 'rejected') return <span className="chip wait">Ditolak {otherName}</span>
     if (c.status === 'awaiting') return <span className="chip wait">Menunggu konfirmasi</span>
-    return c.turn_user === me ? <span className="chip turn">Giliran kamu</span> : <span className="chip idle">Giliran {name(c.turn_user)}</span>
+    const g = members.find((m) => m.user_id === c.turn_user)?.gender
+    return c.turn_user === me
+      ? <span className="chip turn"><Avatar gender={g} size={20} />Giliran kamu</span>
+      : <span className="chip idle"><Avatar gender={g} size={20} />Giliran {name(c.turn_user)}</span>
   }
 
   return (

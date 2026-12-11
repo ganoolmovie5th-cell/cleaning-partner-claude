@@ -16,6 +16,8 @@ colors:
   on-surface-muted: "#5A625E"
   outline: "#D9D1C2"
   error: "#B3261E"
+  avatar-skin: "#F3C9A5"
+  avatar-hair: "#3B2A24"
   on-error: "#FFFFFF"
 typography:
   display:
@@ -141,6 +143,7 @@ Indonesian, informal, short. Say "giliran kamu", never "assigned". No blame word
 
 - Slide-to-confirm: a track with a draggable thumb, in the style of ride-hailing driver apps. While dragging, a fill grows behind the thumb, the label fades out and a halo widens around the thumb. Releasing past 88% snaps the thumb to the end, swaps the arrow for a check, bursts a ring, shows a short done label (`motion.confirm`) and vibrates where supported. Releasing earlier springs back. At rest the label shimmers and three chevrons pulse. Enter or Space on the thumb completes it, so it stays keyboard accessible.
 - Password field: show/hide toggle at the right edge, live checklist of rules (12+ characters, lowercase, uppercase, number, special character) and a repeat field.
+- Avatar: round character, cowok on the green container and cewek on the terracotta container. One of each per house. Shown beside names in turn chips, the member list and the fairness legend.
 - Add-task disclosure: a round plus icon that turns into a minus when open.
 - Chore card: name, a turn chip, and one action area.
 - Fairness bar: two stacked segments per chore, one per person, labeled with counts.

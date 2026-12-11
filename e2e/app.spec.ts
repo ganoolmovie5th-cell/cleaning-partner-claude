@@ -3,8 +3,8 @@ import { expect, Page, test } from '@playwright/test'
 const OWNER = '11111111-1111-1111-1111-111111111111'
 const PARTNER = '22222222-2222-2222-2222-222222222222'
 const members = [
-  { user_id: OWNER, display_name: 'Aku', username: 'aku', role: 'owner' },
-  { user_id: PARTNER, display_name: 'Dia', username: 'dia', role: 'member' },
+  { user_id: OWNER, display_name: 'Aku', username: 'aku', role: 'owner', gender: 'cowok' },
+  { user_id: PARTNER, display_name: 'Dia', username: 'dia', role: 'member', gender: 'cewek' },
 ]
 const chores = [
   { id: 'c1', name: 'Menyapu', turn_user: OWNER, status: 'todo' },
@@ -13,7 +13,7 @@ const chores = [
 ]
 const noOverflow = (page: Page) => page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)
 
-async function mock(page: Page, me: string) {
+async function mock(page: Page, me: string, mem: unknown[] = members) {
   await page.addInitScript(([id]) => {
     localStorage.setItem('sb-localhost-auth-token', JSON.stringify({
       access_token: 'x.y.z', refresh_token: 'r', token_type: 'bearer', expires_in: 86400,
@@ -23,7 +23,7 @@ async function mock(page: Page, me: string) {
   const calls: string[] = []
   const json = (body: unknown) => ({ status: 200, contentType: 'application/json', body: JSON.stringify(body) })
   await page.route('**/rest/v1/households*', (r) => r.fulfill(json({ id: 'h', name: 'Rumah Kita', invite_code: 'abc12345' })))
-  await page.route('**/rest/v1/members*', (r) => r.fulfill(json(members)))
+  await page.route('**/rest/v1/members*', (r) => r.fulfill(json(mem)))
   await page.route('**/rest/v1/chores*', (r) => r.fulfill(json(chores)))
   await page.route('**/rest/v1/logs*', (r) => r.fulfill(json([])))
   await page.route('**/rest/v1/rpc/*', (r) => { calls.push(new URL(r.request().url()).pathname.split('/').pop()!); r.fulfill(json(null)) })
@@ -68,7 +68,7 @@ test('daftar: aturan kata sandi, konfirmasi, tampil/sembunyi', async ({ page }) 
 test('masuk: bisa pakai email atau username', async ({ page }) => {
   await page.goto('/masuk')
   await expect(page.getByLabel('Email atau username')).toBeVisible()
-  await expect(page.getByRole('button', { name: 'Lupa kata sandi?' })).toBeVisible()
+  await expect(page.getByRole('link', { name: 'Lupa kata sandi?' })).toBeVisible()
 })
 
 test('404 dan privasi', async ({ page }) => {
@@ -124,4 +124,46 @@ test('pemilik: kode undangan bisa disalin', async ({ page, context }) => {
   await page.getByRole('button', { name: 'Salin' }).click()
   await expect(page.getByRole('button', { name: 'Tersalin' })).toBeVisible()
   expect(await page.evaluate(() => navigator.clipboard.readText())).toBe('abc12345')
+})
+
+test('lupa kata sandi: kirim link lalu halaman reset menerima kata sandi baru', async ({ page }) => {
+  const recover: string[] = []
+  await page.route('**/auth/v1/recover*', (r) => { recover.push(r.request().postData() ?? ''); r.fulfill({ status: 200, contentType: 'application/json', body: '{}' }) })
+  await page.goto('/masuk')
+  await page.getByRole('link', { name: 'Lupa kata sandi?' }).click()
+  await expect(page.getByRole('heading', { name: 'Lupa kata sandi' })).toBeVisible()
+  await page.getByLabel('Email atau username').fill('a@b.co')
+  await page.getByRole('button', { name: 'Kirim link' }).click()
+  await expect(page.getByRole('heading', { name: 'Cek emailmu' })).toBeVisible()
+  expect(recover.join()).toContain('a@b.co')
+})
+
+test('reset: form kata sandi baru dengan aturan', async ({ page }) => {
+  await mock(page, OWNER)
+  await page.goto('/reset')
+  const submit = page.getByRole('button', { name: 'Simpan kata sandi' })
+  await page.getByLabel('Kata sandi baru').fill('lemah')
+  await expect(submit).toBeDisabled()
+  await page.getByLabel('Kata sandi baru').fill('Abcdefghij1!')
+  await page.getByLabel('Ulangi kata sandi').fill('Abcdefghij1!')
+  await expect(submit).toBeEnabled()
+})
+
+test('karakter: akun tanpa karakter diminta memilih, karakter partner terkunci', async ({ page }) => {
+  const calls = await mock(page, OWNER, [{ ...members[0], gender: null }, members[1]])
+  await page.goto('/')
+  await expect(page.getByRole('heading', { name: 'Pilih karakter kamu' })).toBeVisible()
+  await expect(page.getByRole('radio', { name: /Cewek/ })).toBeDisabled()
+  await expect(page.getByRole('button', { name: 'Simpan' })).toBeDisabled()
+  await page.getByRole('radio', { name: /Cowok/ }).click()
+  await page.getByRole('button', { name: 'Simpan' }).click()
+  await expect.poll(() => calls).toContain('set_gender')
+})
+
+test('karakter: tab Rumah menampilkan picker dengan pilihan partner terkunci', async ({ page }) => {
+  await mock(page, OWNER)
+  await page.goto('/')
+  await page.getByRole('tab', { name: 'Rumah' }).click()
+  await expect(page.getByRole('radio', { name: /Cowok/ })).toBeChecked()
+  await expect(page.getByRole('radio', { name: /Cewek/ })).toBeDisabled()
 })

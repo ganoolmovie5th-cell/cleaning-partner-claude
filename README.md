@@ -11,6 +11,13 @@ Giliran tugas rumah tangga untuk berdua. Satu selesai, partner konfirmasi, gilir
 5. Salin `.env.example` ke `.env`, isi URL dan anon key dari Project Settings > API.
 6. `npm install && npm run dev`
 
+## Lupa kata sandi
+
+Halaman `/lupa` mengirim link reset ke email akun, lalu `/reset` meminta kata sandi baru. Supaya emailnya sampai:
+- Authentication > URL Configuration > Redirect URLs berisi `https://<domain>/**`.
+- Email bawaan Supabase dibatasi beberapa email per jam dan bisa masuk spam. Untuk pemakaian nyata, isi Authentication > Emails > SMTP Settings (misalnya Resend atau Gmail SMTP).
+- Akun yang daftar lewat Google tidak punya kata sandi. Masuk saja dengan Google.
+
 ## Deploy di Vercel
 
 Import repo, framework Vite. Tambah env `VITE_SUPABASE_URL` dan `VITE_SUPABASE_ANON_KEY`.
