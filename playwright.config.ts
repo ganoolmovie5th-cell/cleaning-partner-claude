@@ -2,8 +2,9 @@ import { existsSync } from 'node:fs'
 import { defineConfig } from '@playwright/test'
 
 // Tes live membaca akun tes dari .env.test.local (tidak di-commit).
-if (existsSync('.env.test.local')) process.loadEnvFile('.env.test.local')
-const live = !!process.env.LIVE_URL
+// Mode live hanya lewat `npm run test:live` (LIVE=1).
+const live = process.env.LIVE === '1'
+if (live && existsSync('.env.test.local')) process.loadEnvFile('.env.test.local')
 
 export default defineConfig({
   testDir: 'e2e',

@@ -23,8 +23,18 @@ async function login(browser: Browser, acc: { user: string; pass: string }) {
 }
 const tab = (p: Page, n: RegExp | string) => p.getByRole('tab', { name: n }).click()
 const card = (p: Page, name: string) => p.locator('.card').filter({ has: p.getByRole('heading', { name, exact: true }) })
-const slide = async (p: Page, label: string) => { await p.getByRole('button', { name: label }).first().focus(); await p.keyboard.press('Enter') }
+// Geser lalu tunggu RPC-nya benar-benar selesai (slider menunda aksi 700ms untuk animasi).
+const slide = async (p: Page, name: string, label: string, fn: string) => {
+  const done = p.waitForResponse((r) => r.url().includes(`/rpc/${fn}`), { timeout: 20000 })
+  await card(p, name).getByRole('button', { name: label }).focus()
+  await p.keyboard.press('Enter')
+  const r = await done
+  expect(r.ok(), `${fn} gagal: ${await r.text()}`).toBe(true)
+}
 const refresh = async (p: Page) => { await p.reload(); await expect(p.getByRole('tablist').first()).toBeVisible() }
+
+let cleanup: (() => Promise<void>) | null = null
+test.afterEach(async () => { await cleanup?.(); cleanup = null })
 
 test('alur lengkap: tambah, terima, foto bukti, konfirmasi, lewati, ringkasan, hapus', async ({ browser }) => {
   const a = await login(browser, A)
@@ -36,25 +46,34 @@ test('alur lengkap: tambah, terima, foto bukti, konfirmasi, lewati, ringkasan, h
   await a.page.getByLabel('Nama tugas').fill(chore)
   await a.page.getByRole('button', { name: 'Simpan tugas' }).click()
   await expect(card(a.page, chore)).toContainText('menerima')
+  cleanup = async () => {
+    // Kalau tes gagal di tengah, hapus tugas tes lewat UI pemilik.
+    if (await card(a.page, chore).count() === 0) await refresh(a.page)
+    if (await card(a.page, chore).count() === 0) return
+    await tab(a.page, 'Tugas')
+    await card(a.page, chore).getByRole('button', { name: 'Hapus' }).click()
+    await a.page.getByRole('dialog', { name: 'Hapus tugas?' }).getByRole('button', { name: 'Ya, hapus' }).click()
+  }
 
   // B menerima.
   await refresh(b.page); await tab(b.page, /Konfirmasi/)
-  await card(b.page, chore).getByRole('button', { name: 'Geser untuk menerima' }).focus(); await b.page.keyboard.press('Enter')
+  await slide(b.page, chore, 'Geser untuk menerima', 'accept_chore')
   await refresh(a.page)
   await expect(card(a.page, chore)).toContainText('Giliran kamu')
 
   // A selesai dengan foto bukti.
   const png = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAIAAAACCAIAAAD91JpzAAAAFklEQVR4nGP8z8DAwMDAxMDAwMDAAAANHQEDasKb6QAAAABJRU5ErkJggg==', 'base64')
   await card(a.page, chore).locator('input[type=file]').setInputFiles({ name: 'bukti.png', mimeType: 'image/png', buffer: png })
-  await card(a.page, chore).getByRole('button', { name: 'Geser kalau sudah selesai' }).focus(); await a.page.keyboard.press('Enter')
+  await slide(a.page, chore, 'Geser kalau sudah selesai', 'mark_done')
   await expect(card(a.page, chore)).toContainText('Menunggu konfirmasi', { timeout: 15000 })
 
   // B melihat foto dan mengonfirmasi. Giliran pindah ke B.
   await refresh(b.page); await tab(b.page, /Konfirmasi/)
   const bc = card(b.page, chore)
   await expect(bc.locator('.proof img')).toBeVisible({ timeout: 15000 })
-  expect(await bc.locator('.proof img').evaluate((i: HTMLImageElement) => i.complete && i.naturalWidth > 0)).toBe(true)
-  await bc.getByRole('button', { name: 'Geser untuk konfirmasi' }).focus(); await b.page.keyboard.press('Enter')
+  const img = bc.locator('.proof img')
+  await expect.poll(() => img.evaluate((i: HTMLImageElement) => i.complete && i.naturalWidth > 0), { timeout: 10000 }).toBe(true)
+  await slide(b.page, chore, 'Geser untuk konfirmasi', 'confirm_done')
   await tab(b.page, 'Tugas')
   await expect(card(b.page, chore)).toContainText('Giliran kamu', { timeout: 15000 })
 
@@ -64,15 +83,17 @@ test('alur lengkap: tambah, terima, foto bukti, konfirmasi, lewati, ringkasan, h
   await b.page.getByRole('button', { name: 'Kirim permintaan' }).click()
   await expect(card(b.page, chore)).toContainText('Minta dilewati')
   await refresh(a.page); await tab(a.page, /Konfirmasi/)
-  await card(a.page, chore).getByRole('button', { name: 'Geser untuk setuju' }).focus(); await a.page.keyboard.press('Enter')
+  await slide(a.page, chore, 'Geser untuk setuju', 'approve_skip')
   await tab(a.page, 'Tugas')
   await expect(card(a.page, chore)).toContainText('Giliran kamu', { timeout: 15000 })
 
   // Riwayat dan ringkasan.
   await tab(a.page, 'Riwayat')
-  await expect(a.page.locator('.weekly')).toBeVisible()
-  await expect(a.page.locator('.card', { hasText: chore }).filter({ hasText: 'Dilewati' })).toHaveCount(1)
-  await expect(a.page.locator('.card', { hasText: chore }).filter({ has: a.page.locator('.proof') })).toHaveCount(1)
+  await expect(a.page.locator('.weekly')).toContainText('dilewati')
+  const hist = a.page.locator('.card').filter({ has: a.page.getByRole('heading', { name: chore, exact: true }) }).filter({ hasText: /Dikonfirmasi oleh|Disetujui/ })
+  await expect(hist).toHaveCount(2)
+  await expect(hist.filter({ has: a.page.getByText('Dilewati', { exact: true }) })).toHaveCount(1)
+  await expect(hist.filter({ has: a.page.locator('.proof') })).toHaveCount(1)
 
   // Bersihkan: A menghapus tugas lewat popup.
   await tab(a.page, 'Tugas')
