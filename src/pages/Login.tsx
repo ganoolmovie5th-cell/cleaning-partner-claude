@@ -24,20 +24,20 @@ export default function Login({ session }: { session: Session | null }) {
       : await supabase.auth.signInWithPassword({ email, password })
     setBusy(false)
     if (error) setErr(error.message)
-    else if (signup && !data.session) setInfo('Cek email kamu untuk konfirmasi, lalu masuk.')
+    else if (signup && !data.session) setInfo('Kami sudah kirim email konfirmasi. Klik link di dalamnya, lalu masuk.')
   }
 
   return (
     <main className="page">
       <Link to="/" className="brand">Gantian</Link>
-      <h2>{signup ? 'Buat akun' : 'Masuk'}</h2>
-      {!configured && <p className="notice">Supabase belum dikonfigurasi. Isi VITE_SUPABASE_URL dan VITE_SUPABASE_ANON_KEY.</p>}
+      <div className="stack"><h2>{signup ? 'Buat akun' : 'Masuk'}</h2><p className="muted">{signup ? 'Tiap orang punya akun sendiri. Setelah itu kamu buat rumah atau gabung ke rumah partner.' : 'Selamat datang kembali.'}</p></div>
+      {!configured && <p className="notice">Situs ini belum tersambung ke database. Pemilik situs perlu mengisi VITE_SUPABASE_URL dan VITE_SUPABASE_ANON_KEY.</p>}
       <form className="card" onSubmit={submit}>
         <label>Email<input type="email" required autoComplete="email" value={email} onChange={(e) => setEmail(e.target.value)} /></label>
         <label>Kata sandi<input type="password" required minLength={6} autoComplete={signup ? 'new-password' : 'current-password'} value={password} onChange={(e) => setPassword(e.target.value)} /></label>
         {err && <p className="error" role="alert">{err}</p>}
         {info && <p className="notice" role="status">{info}</p>}
-        <button className="btn" disabled={busy}>{busy ? 'Tunggu sebentar...' : signup ? 'Daftar' : 'Masuk'}</button>
+        <button className="btn" disabled={busy}>{busy ? 'Sebentar...' : signup ? 'Daftar' : 'Masuk'}</button>
       </form>
       <button className="btn ghost" onClick={() => { setSignup(!signup); setErr(''); setInfo('') }}>
         {signup ? 'Sudah punya akun? Masuk' : 'Belum punya akun? Daftar'}

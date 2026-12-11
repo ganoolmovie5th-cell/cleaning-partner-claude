@@ -128,3 +128,14 @@ label { display: grid; gap: var(--spacing-xs); font-weight: var(--typography-tit
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { transition: none !important; animation: none !important; }
 }
+
+.card.mine { border-color: var(--color-primary); border-width: 2px; }
+.links { gap: var(--spacing-md); }
+.linkbtn { min-height: var(--size-tap); padding: 0; border: 0; background: none; color: var(--color-on-surface-muted); font: var(--typography-caption-weight) var(--typography-body-size)/1 var(--font-family); text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
+.linkbtn:hover { color: var(--color-primary); }
+.linkbtn.danger:hover { color: var(--color-error); }
+details.add > summary { list-style: none; cursor: pointer; min-height: var(--size-tap); display: flex; align-items: center; color: var(--color-primary); }
+details.add > summary::-webkit-details-marker { display: none; }
+details.add[open] > summary { margin-bottom: var(--spacing-sm); }
+.preview { margin-top: var(--spacing-sm); }
+h1, h2 { text-wrap: balance; }

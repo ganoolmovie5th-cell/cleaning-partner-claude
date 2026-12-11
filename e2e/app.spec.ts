@@ -44,7 +44,7 @@ test('dashboard: geser selesai memanggil mark_done (backend dimock)', async ({ p
   await expect(page.getByRole('heading', { name: 'Menyapu' })).toBeVisible()
   await expect(page.getByText('Giliran Dia')).toBeVisible()
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true)
-  await page.getByRole('button', { name: 'Geser: sudah selesai' }).focus()
+  await page.getByRole('button', { name: 'Geser kalau sudah selesai' }).focus()
   await page.keyboard.press('Enter')
   await expect.poll(() => calls).toContain('/rest/v1/rpc/mark_done')
 })

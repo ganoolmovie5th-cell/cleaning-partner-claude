@@ -65,12 +65,12 @@ export default function Home({ session }: { session: Session }) {
   return (
     <>
       <header className="topbar">
-        <span className="brand">{house.name}</span>
+        <div><span className="brand">{house.name}</span><p className="caption muted">Halo, {members.find((x) => x.user_id === me)?.display_name}</p></div>
         <button className="btn small ghost" onClick={() => supabase.auth.signOut()}>Keluar</button>
       </header>
       <main className="page">
         {!partner && (
-          <div className="notice">Partner belum bergabung. Kasih dia kode ini saat daftar: <span className="code">{house.invite_code}</span></div>
+          <div className="notice">Partner belum gabung. Suruh dia daftar, lalu masukkan kode ini: <span className="code">{house.invite_code}</span></div>
         )}
         {err && <p className="error" role="alert">{err}</p>}
         <div className="tabs" role="tablist">
@@ -84,24 +84,24 @@ export default function Home({ session }: { session: Session }) {
         {tab === 'tugas' && <Chores chores={chores} members={members} me={me} name={name} rpc={rpc} goConfirm={() => setTab('konfirmasi')} onChanged={load} />}
         {tab === 'konfirmasi' && (
           <section className="stack">
-            {toConfirm.length === 0 && <p className="card muted">Tidak ada yang perlu dikonfirmasi.</p>}
+            {toConfirm.length === 0 && <p className="card muted">Tidak ada yang perlu kamu konfirmasi sekarang.</p>}
             {toConfirm.map((c) => (
               <div className="card" key={c.id}>
                 <h3>{c.name}</h3>
-                <p className="muted">{name(c.turn_user)} bilang sudah selesai. Benar?</p>
-                <Slide tone="secondary" label="Geser: benar, sudah dikerjakan" onDone={() => rpc('confirm_done', { c_id: c.id })} />
-                <button className="btn small ghost" onClick={() => rpc('reject_done', { c_id: c.id })}>Belum, kembalikan</button>
+                <p className="muted">{name(c.turn_user)} bilang tugas ini sudah selesai. Sudah benar?</p>
+                <Slide tone="secondary" label="Geser untuk konfirmasi" onDone={() => rpc('confirm_done', { c_id: c.id })} />
+                <button className="btn small ghost" onClick={() => rpc('reject_done', { c_id: c.id })}>Belum selesai, kembalikan</button>
               </div>
             ))}
           </section>
         )}
         {tab === 'riwayat' && (
           <section className="stack">
-            {logs.length === 0 && <p className="card muted">Belum ada riwayat. Selesaikan satu tugas dulu.</p>}
+            {logs.length === 0 && <p className="card muted">Belum ada riwayat. Riwayat muncul setelah satu tugas dikonfirmasi.</p>}
             {logs.map((l) => (
               <div className="card" key={l.id}>
                 <div className="row between"><h3>{l.chore_name}</h3><span className="caption muted">{fmt(l.created_at)}</span></div>
-                <p className="muted">Dikerjakan {name(l.done_by)}, dikonfirmasi {name(l.confirmed_by)}</p>
+                <p className="muted">Dikerjakan oleh {name(l.done_by)}. Dikonfirmasi oleh {name(l.confirmed_by)}.</p>
               </div>
             ))}
           </section>
@@ -125,7 +125,7 @@ function Onboarding({ rpc, err }: { rpc: (fn: string, a: Record<string, unknown>
   }
   return (
     <main className="page">
-      <h2>Satu langkah lagi</h2>
+      <div className="stack"><h2>Satu langkah lagi</h2><p className="muted">Buat rumah baru, atau gabung ke rumah partnermu pakai kode undangan.</p></div>
       <div className="tabs" role="tablist" style={{ gridTemplateColumns: '1fr 1fr' }}>
         <button role="tab" aria-selected={mode === 'new'} className="tab" onClick={() => setMode('new')}>Buat rumah</button>
         <button role="tab" aria-selected={mode === 'join'} className="tab" onClick={() => setMode('join')}>Gabung pakai kode</button>
@@ -169,17 +169,21 @@ function Chores({ chores, members, me, name, rpc, goConfirm, onChanged }: {
     onChanged()
   }
 
+  const rank = (c: Chore) => (c.turn_user === me && c.status === 'todo' ? 0 : c.status === 'awaiting' && c.turn_user !== me ? 1 : 2)
+  const sorted = [...chores].sort((a, b) => rank(a) - rank(b))
+  const myTurns = chores.filter((c) => c.turn_user === me && c.status === 'todo').length
   return (
     <section className="stack">
-      {chores.length === 0 && <p className="card muted">Belum ada tugas. Tambah yang pertama di bawah.</p>}
-      {chores.map((c) => {
+      {chores.length > 0 && <p className="muted">{myTurns > 0 ? `${myTurns} tugas menunggu kamu.` : 'Semua tugas kamu sudah beres. Santai dulu.'}</p>}
+      {chores.length === 0 && <p className="card muted">Belum ada tugas. Tambahkan yang pertama, misalnya "Cuci piring".</p>}
+      {sorted.map((c) => {
         const mine = c.turn_user === me
         return (
-          <div className="card" key={c.id}>
+          <div className={`card ${mine && c.status === 'todo' ? 'mine' : ''}`} key={c.id}>
             {editing === c.id ? (
               <div className="stack">
                 <label>Nama tugas<input value={editName} maxLength={60} onChange={(e) => setEditName(e.target.value)} /></label>
-                <label>Giliran<select value={editWho} onChange={(e) => setEditWho(e.target.value)}>
+                <label>Giliran sekarang<select value={editWho} onChange={(e) => setEditWho(e.target.value)}>
                   {members.map((m) => <option key={m.user_id} value={m.user_id}>{m.user_id === me ? `${m.display_name} (kamu)` : m.display_name}</option>)}
                 </select></label>
                 <div className="row"><button className="btn small" onClick={() => save(c.id)}>Simpan</button><button className="btn small ghost" onClick={() => setEditing(null)}>Batal</button></div>
@@ -192,26 +196,29 @@ function Chores({ chores, members, me, name, rpc, goConfirm, onChanged }: {
                     {c.status === 'awaiting' ? 'Menunggu konfirmasi' : mine ? 'Giliran kamu' : `Giliran ${name(c.turn_user)}`}
                   </span>
                 </div>
-                {c.status === 'todo' && mine && <Slide label="Geser: sudah selesai" onDone={() => rpc('mark_done', { c_id: c.id })} />}
-                {c.status === 'awaiting' && mine && <p className="muted">Menunggu partner mengonfirmasi.</p>}
-                {c.status === 'awaiting' && !mine && <button className="btn small secondary" onClick={goConfirm}>Konfirmasi sekarang</button>}
-                <div className="row">
-                  <button className="btn small ghost" onClick={() => { setEditing(c.id); setEditName(c.name); setEditWho(c.turn_user) }}>Ubah</button>
-                  <button className="btn small ghost" onClick={() => remove(c)}>Hapus</button>
+                {c.status === 'todo' && mine && <Slide label="Geser kalau sudah selesai" onDone={() => rpc('mark_done', { c_id: c.id })} />}
+                {c.status === 'todo' && !mine && <p className="muted">Menunggu {name(c.turn_user)} mengerjakan.</p>}
+                {c.status === 'awaiting' && mine && <p className="muted">Menunggu {name(members.find((m) => m.user_id !== me)?.user_id ?? '')} mengonfirmasi.</p>}
+                {c.status === 'awaiting' && !mine && <button className="btn small secondary" onClick={goConfirm}>Buka halaman konfirmasi</button>}
+                <div className="row links">
+                  <button className="linkbtn" onClick={() => { setEditing(c.id); setEditName(c.name); setEditWho(c.turn_user) }}>Ubah</button>
+                  <button className="linkbtn danger" onClick={() => remove(c)}>Hapus</button>
                 </div>
               </>
             )}
           </div>
         )
       })}
-      <form className="card muted-bg" onSubmit={add}>
-        <h3>Tambah tugas</h3>
+      <details className="card muted-bg add">
+        <summary><h3>+ Tambah tugas</h3></summary>
+        <form className="stack" onSubmit={add}>
         <label>Nama tugas<input required maxLength={60} placeholder="Contoh: Cuci piring" value={newName} onChange={(e) => setNewName(e.target.value)} /></label>
-        <label>Giliran pertama<select value={assignee} onChange={(e) => setAssignee(e.target.value)}>
+        <label>Siapa yang mulai?<select value={assignee} onChange={(e) => setAssignee(e.target.value)}>
           {members.map((m) => <option key={m.user_id} value={m.user_id}>{m.user_id === me ? `${m.display_name} (kamu)` : m.display_name}</option>)}
         </select></label>
-        <button className="btn">Tambah</button>
-      </form>
+        <button className="btn">Simpan tugas</button>
+        </form>
+      </details>
     </section>
   )
 }
