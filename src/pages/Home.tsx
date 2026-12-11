@@ -11,6 +11,8 @@ import Onboarding from './Onboarding'
 import { GenderGate } from './GenderGate'
 import Chores from './Chores'
 import Rumah, { CopyCode } from './Rumah'
+import { ProofImage } from '../proof'
+import Weekly from './Weekly'
 import type { Chore, House, Log, Member } from '../types'
 
 type Tab = 'tugas' | 'konfirmasi' | 'riwayat' | 'rumah'
@@ -37,8 +39,8 @@ export default function Home({ session }: { session: Session }) {
     const [h, m, c, l] = await Promise.all([
       supabase.from('households').select('id,name,invite_code').maybeSingle(),
       supabase.from('members').select('user_id,display_name,username,role,gender,username_changed').order('created_at'),
-      supabase.from('chores').select('id,name,turn_user,status').order('created_at'),
-      supabase.from('logs').select('id,chore_name,done_by,confirmed_by,created_at').order('created_at', { ascending: false }).limit(300),
+      supabase.from('chores').select('id,name,turn_user,status,proof_path,skip_reason').order('created_at'),
+      supabase.from('logs').select('id,chore_name,done_by,confirmed_by,created_at,kind,proof_path,note').order('created_at', { ascending: false }).limit(300),
     ])
     const e = h.error || m.error || c.error || l.error
     if (e) setErr(/does not exist|could not find/i.test(e.message)
@@ -74,7 +76,8 @@ export default function Home({ session }: { session: Session }) {
   const partner = members.find((x) => x.user_id !== me)
   const proposals = isOwner ? [] : chores.filter((c) => c.status === 'proposed')
   const toConfirm = chores.filter((c) => c.status === 'awaiting' && c.turn_user !== me)
-  const pending = proposals.length + toConfirm.length
+  const skips = chores.filter((c) => c.status === 'skip_requested' && c.turn_user !== me)
+  const pending = proposals.length + toConfirm.length + skips.length
 
   if (loading) return <div className="page" aria-busy="true"><div className="skeleton" /><div className="skeleton" /><div className="skeleton" /></div>
   if (!house) return <Onboarding session={session} rpc={rpc} err={err} />
@@ -115,7 +118,7 @@ export default function Home({ session }: { session: Session }) {
         )}
         {err && <p className="error" role="alert">{err}</p>}
 
-        {tab === 'tugas' && <Chores chores={chores} members={members} me={me} isOwner={!!isOwner} name={name} rpc={rpc} goConfirm={() => setTab('konfirmasi')} />}
+        {tab === 'tugas' && <Chores houseId={house.id} setErr={setErr} chores={chores} members={members} me={me} isOwner={!!isOwner} name={name} rpc={rpc} goConfirm={() => setTab('konfirmasi')} />}
 
         {tab === 'konfirmasi' && (
           <section className="stack">
@@ -129,11 +132,21 @@ export default function Home({ session }: { session: Session }) {
                 <button className="btn small ghost" onClick={() => rpc('reject_chore', { c_id: c.id })}>Tolak tugas ini</button>
               </div>
             ))}
+            {skips.map((c) => (
+              <div className="card" key={c.id}>
+                <span className="chip wait" style={{ justifySelf: 'start' }}>Minta dilewati</span>
+                <h3>{c.name}</h3>
+                <p className="muted">{name(c.turn_user)} minta kamu yang mengerjakan kali ini. Alasan: “{c.skip_reason}”. Setelah kamu selesai, giliran kembali ke {name(c.turn_user)}.</p>
+                <Slide tone="secondary" label="Geser untuk setuju" doneLabel="Disetujui" onDone={() => rpc('approve_skip', { c_id: c.id })} />
+                <button className="btn small ghost" onClick={() => rpc('reject_skip', { c_id: c.id })}>Tolak, tetap giliran {name(c.turn_user)}</button>
+              </div>
+            ))}
             {toConfirm.map((c) => (
               <div className="card" key={c.id}>
                 <span className="chip wait" style={{ justifySelf: 'start' }}>Cek pekerjaan</span>
                 <h3>{c.name}</h3>
                 <p className="muted">{name(c.turn_user)} bilang tugas ini sudah selesai. Sudah benar?</p>
+                {c.proof_path ? <ProofImage path={c.proof_path} alt={`Foto bukti ${c.name}`} /> : <p className="caption muted">Tanpa foto bukti.</p>}
                 <Slide tone="secondary" label="Geser untuk konfirmasi" doneLabel="Terkonfirmasi" onDone={() => rpc('confirm_done', { c_id: c.id })} />
                 <button className="btn small ghost" onClick={() => rpc('reject_done', { c_id: c.id })}>Belum selesai, kembalikan</button>
               </div>
@@ -143,6 +156,7 @@ export default function Home({ session }: { session: Session }) {
 
         {tab === 'riwayat' && (
           <section className="stack">
+            <Weekly logs={logs} members={members} me={me} name={name} />
             <h2>Hitungan adil</h2>
             <Fair logs={logs} members={members} me={me} name={name} />
             <h2>Riwayat</h2>
@@ -150,7 +164,10 @@ export default function Home({ session }: { session: Session }) {
             {logs.map((l) => (
               <div className="card" key={l.id}>
                 <div className="row between"><h3>{l.chore_name}</h3><span className="caption muted">{fmt(l.created_at)}</span></div>
-                <p className="muted">Dikerjakan oleh {name(l.done_by)}. Dikonfirmasi oleh {name(l.confirmed_by)}.</p>
+                {l.kind === 'skip'
+                  ? <p className="muted"><span className="chip idle">Dilewati</span> {name(l.done_by)} minta dilewati{l.note ? ` (${l.note})` : ''}. Disetujui {name(l.confirmed_by)}.</p>
+                  : <p className="muted">Dikerjakan oleh {name(l.done_by)}. Dikonfirmasi oleh {name(l.confirmed_by)}.</p>}
+                {l.proof_path && <ProofImage small path={l.proof_path} alt={`Foto bukti ${l.chore_name}`} />}
               </div>
             ))}
           </section>
@@ -168,7 +185,8 @@ function Fair({ logs, members, me, name }: { logs: Log[]; members: Member[]; me:
   const b = members.find((m) => m.user_id !== me)?.user_id
   const gOf = (id?: string) => members.find((m) => m.user_id === id)?.gender
   const count = (list: Log[], id?: string) => list.filter((l) => l.done_by === id).length
-  const byChore = [...new Set(logs.map((l) => l.chore_name))]
+  const done = logs.filter((l) => l.kind !== 'skip')
+  const byChore = [...new Set(done.map((l) => l.chore_name))]
   const row = (title: string, list: Log[]) => {
     const ca = count(list, me), cb = count(list, b), t = ca + cb || 1
     return (
@@ -184,6 +202,6 @@ function Fair({ logs, members, me, name }: { logs: Log[]; members: Member[]; me:
       </div>
     )
   }
-  if (logs.length === 0) return <p className="card muted">Hitungan muncul setelah tugas pertama dikonfirmasi.</p>
-  return <>{row('Semua tugas', logs)}{byChore.map((n) => row(n, logs.filter((l) => l.chore_name === n)))}</>
+  if (done.length === 0) return <p className="card muted">Hitungan muncul setelah tugas pertama dikonfirmasi.</p>
+  return <>{row('Semua tugas', done)}{byChore.map((n) => row(n, done.filter((l) => l.chore_name === n)))}</>
 }

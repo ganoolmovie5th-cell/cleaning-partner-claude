@@ -35,6 +35,11 @@ create table if not exists logs (
 create index if not exists chores_household_idx on chores (household_id);
 create index if not exists logs_household_idx on logs (household_id, created_at desc);
 
+create or replace function my_household() returns uuid
+language sql stable security definer set search_path = public as $$
+  select household_id from members where user_id = auth.uid()
+$$;
+
 -- ===== Migrasi v2: peran pemilik/anggota, username, status tugas baru =====
 alter table members add column if not exists role text not null default 'member' check (role in ('owner', 'member'));
 alter table members add column if not exists username text;
@@ -50,7 +55,23 @@ alter table members drop constraint if exists members_username_fmt;
 alter table members add constraint members_username_fmt check (username ~ '^[a-z0-9_]{3,20}$');
 create unique index if not exists members_username_key on members (lower(username));
 alter table chores drop constraint if exists chores_status_check;
-alter table chores add constraint chores_status_check check (status in ('todo', 'awaiting', 'proposed', 'rejected'));
+alter table chores add constraint chores_status_check check (status in ('todo', 'awaiting', 'proposed', 'rejected', 'skip_requested'));
+alter table chores add column if not exists proof_path text;
+alter table chores add column if not exists skip_reason text check (char_length(skip_reason) <= 120);
+alter table logs add column if not exists kind text not null default 'done' check (kind in ('done', 'skip'));
+alter table logs add column if not exists proof_path text;
+alter table logs add column if not exists note text;
+
+-- Foto bukti: bucket privat, folder pertama = id rumah.
+insert into storage.buckets (id, name, public, file_size_limit, allowed_mime_types)
+values ('proofs', 'proofs', false, 2097152, array['image/jpeg', 'image/png', 'image/webp'])
+on conflict (id) do update set public = false, file_size_limit = 2097152, allowed_mime_types = array['image/jpeg', 'image/png', 'image/webp'];
+drop policy if exists proofs_select on storage.objects;
+drop policy if exists proofs_insert on storage.objects;
+create policy proofs_select on storage.objects for select to authenticated
+  using (bucket_id = 'proofs' and (storage.foldername(name))[1] = public.my_household()::text);
+create policy proofs_insert on storage.objects for insert to authenticated
+  with check (bucket_id = 'proofs' and (storage.foldername(name))[1] = public.my_household()::text);
 
 create or replace function my_household() returns uuid
 language sql stable security definer set search_path = public as $$
@@ -215,11 +236,13 @@ begin
   if not found then raise exception 'Tidak ada tugas yang perlu ditolak'; end if;
 end $$;
 
--- Pemilik giliran menandai selesai. Status jadi 'awaiting'.
-create or replace function mark_done(c_id uuid) returns void
+-- Pemilik giliran menandai selesai, opsional dengan foto bukti. Status jadi 'awaiting'.
+drop function if exists mark_done(uuid);
+create or replace function mark_done(c_id uuid, proof text default null) returns void
 language plpgsql security definer set search_path = public as $$
 begin
-  update chores set status = 'awaiting'
+  if proof is not null and split_part(proof, '/', 1) <> my_household()::text then raise exception 'Foto tidak valid'; end if;
+  update chores set status = 'awaiting', proof_path = proof
   where id = c_id and household_id = my_household() and turn_user = auth.uid() and status = 'todo';
   if not found then raise exception 'Bukan giliran kamu'; end if;
 end $$;
@@ -233,18 +256,58 @@ begin
   where id = c_id and household_id = my_household() and status = 'awaiting' and turn_user <> auth.uid()
   for update;
   if not found then raise exception 'Tidak ada yang perlu dikonfirmasi'; end if;
-  insert into logs (household_id, chore_name, done_by, confirmed_by)
-  values (c.household_id, c.name, c.turn_user, auth.uid());
-  update chores set turn_user = auth.uid(), status = 'todo' where id = c_id;
+  insert into logs (household_id, chore_name, done_by, confirmed_by, proof_path)
+  values (c.household_id, c.name, c.turn_user, auth.uid(), c.proof_path);
+  update chores set turn_user = auth.uid(), status = 'todo', proof_path = null where id = c_id;
 end $$;
 
 -- Partner menolak. Giliran tetap di pengerjanya.
 create or replace function reject_done(c_id uuid) returns void
 language plpgsql security definer set search_path = public as $$
 begin
-  update chores set status = 'todo'
+  update chores set status = 'todo', proof_path = null
   where id = c_id and household_id = my_household() and status = 'awaiting' and turn_user <> auth.uid();
   if not found then raise exception 'Tidak ada yang perlu ditolak'; end if;
+end $$;
+
+-- Lewati giliran: pemegang giliran mengajukan, partner menyetujui atau menolak.
+create or replace function request_skip(c_id uuid, reason text) returns void
+language plpgsql security definer set search_path = public as $$
+begin
+  if char_length(trim(coalesce(reason, ''))) = 0 then raise exception 'Tulis alasannya dulu'; end if;
+  if (select count(*) from members where household_id = my_household()) < 2 then raise exception 'Partner belum gabung'; end if;
+  update chores set status = 'skip_requested', skip_reason = left(trim(reason), 120)
+  where id = c_id and household_id = my_household() and turn_user = auth.uid() and status = 'todo';
+  if not found then raise exception 'Bukan giliran kamu'; end if;
+end $$;
+
+create or replace function cancel_skip(c_id uuid) returns void
+language plpgsql security definer set search_path = public as $$
+begin
+  update chores set status = 'todo', skip_reason = null
+  where id = c_id and household_id = my_household() and turn_user = auth.uid() and status = 'skip_requested';
+  if not found then raise exception 'Tidak ada permintaan lewati'; end if;
+end $$;
+
+create or replace function approve_skip(c_id uuid) returns void
+language plpgsql security definer set search_path = public as $$
+declare c chores;
+begin
+  select * into c from chores
+  where id = c_id and household_id = my_household() and status = 'skip_requested' and turn_user <> auth.uid()
+  for update;
+  if not found then raise exception 'Tidak ada permintaan lewati'; end if;
+  insert into logs (household_id, chore_name, done_by, confirmed_by, kind, note)
+  values (c.household_id, c.name, c.turn_user, auth.uid(), 'skip', c.skip_reason);
+  update chores set turn_user = auth.uid(), status = 'todo', skip_reason = null where id = c_id;
+end $$;
+
+create or replace function reject_skip(c_id uuid) returns void
+language plpgsql security definer set search_path = public as $$
+begin
+  update chores set status = 'todo', skip_reason = null
+  where id = c_id and household_id = my_household() and status = 'skip_requested' and turn_user <> auth.uid();
+  if not found then raise exception 'Tidak ada permintaan lewati'; end if;
 end $$;
 
 revoke execute on all functions in schema public from public, anon;

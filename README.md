@@ -24,4 +24,5 @@ Di Supabase, Authentication > URL Configuration: isi Site URL dengan domain itu.
 
 ## Tes
 
-`npm run test:e2e` (backend Supabase dimock).
+- `npm run test:e2e`: semua layar dengan backend Supabase dimock.
+- `npm run test:live`: alur lengkap di situs asli dengan 2 akun tes. Salin `.env.test.example` ke `.env.test.local` dan isi akunnya. Tes membuat tugas `E2E ...`, menjalankan semua alur, lalu menghapusnya. Riwayat tes tetap tercatat, jadi pakai rumah khusus tes.

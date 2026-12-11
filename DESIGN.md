@@ -146,6 +146,8 @@ Indonesian, informal, short. Say "giliran kamu", never "assigned". No blame word
 - Avatar: round character, cowok on the green container and cewek on the terracotta container. One of each per house. Shown beside names in turn chips, the member list and the fairness legend.
 - Header: logo mark, a small "Rumah" label over the house name on the left, and a profile pill on the right (greeting, name, avatar) that opens the Rumah tab.
 - Confirm dialog: native `<dialog>` with dimmed backdrop, Batal (focused first) and a red destructive action. Used for deleting a chore and the one-time username change. Never use the browser `confirm()`.
+- Proof photo: optional ghost button with a camera icon above the slider. Shows a 56px thumbnail once picked. In Konfirmasi and Riwayat it shows as a 4:3 tile that opens full size in a dialog.
+- Weekly summary: card at the top of Riwayat. One tile per person (avatar, count, change against last week) and a short list of facts. Skipped turns never count as work.
 - Add-task disclosure: a round plus icon that turns into a minus when open.
 - Chore card: name, a turn chip, and one action area.
 - Fairness bar: two stacked segments per chore, one per person, labeled with counts.

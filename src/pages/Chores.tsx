@@ -3,6 +3,8 @@ import Slide from '../Slide'
 import { Avatar } from '../Avatar'
 import ConfirmDialog from '../ConfirmDialog'
 import type { Chore, Member, Rpc } from '../types'
+import { uploadProof } from '../proof'
+import { Icon } from '../Icon'
 
 function WhoSelect({ id, value, onChange, members, me }: { id: string; value: string; onChange: (v: string) => void; members: Member[]; me: string }) {
   return (
@@ -14,9 +16,9 @@ function WhoSelect({ id, value, onChange, members, me }: { id: string; value: st
   )
 }
 
-export default function Chores({ chores, members, me, isOwner, name, rpc, goConfirm }: {
-  chores: Chore[]; members: Member[]; me: string; isOwner: boolean; name: (id: string) => string
-  rpc: Rpc; goConfirm: () => void
+export default function Chores({ houseId, chores, members, me, isOwner, name, rpc, goConfirm, setErr }: {
+  houseId: string; chores: Chore[]; members: Member[]; me: string; isOwner: boolean; name: (id: string) => string
+  rpc: Rpc; goConfirm: () => void; setErr: (m: string) => void
 }) {
   const other = members.find((m) => m.user_id !== me)
   const otherName = other?.display_name ?? 'Partner'
@@ -41,11 +43,33 @@ export default function Chores({ chores, members, me, isOwner, name, rpc, goConf
   }
   const save = async (id: string) => { if (await rpc('edit_chore', { c_id: id, c_name: editName.trim(), assignee: editWho })) setEditing(null) }
   const [toDelete, setToDelete] = useState<Chore | null>(null)
+  const [toSkip, setToSkip] = useState<Chore | null>(null)
+  const [reason, setReason] = useState('')
+  const [photos, setPhotos] = useState<Record<string, { file: File; url: string }>>({})
+
+  const pick = (id: string, file?: File) => {
+    setPhotos((p) => {
+      if (p[id]) URL.revokeObjectURL(p[id].url)
+      const n = { ...p }
+      if (file) n[id] = { file, url: URL.createObjectURL(file) }
+      else delete n[id]
+      return n
+    })
+  }
+  const finish = async (c: Chore) => {
+    let proof: string | null = null
+    const ph = photos[c.id]
+    if (ph) {
+      try { proof = await uploadProof(houseId, c.id, ph.file) } catch (e) { setErr((e as Error).message); return }
+    }
+    if (await rpc('mark_done', { c_id: c.id, proof })) pick(c.id)
+  }
 
   const chip = (c: Chore) => {
     if (c.status === 'proposed') return <span className="chip wait">Menunggu {otherName} menerima</span>
     if (c.status === 'rejected') return <span className="chip wait">Ditolak {otherName}</span>
     if (c.status === 'awaiting') return <span className="chip wait">Menunggu konfirmasi</span>
+    if (c.status === 'skip_requested') return <span className="chip wait">Minta dilewati</span>
     const g = members.find((m) => m.user_id === c.turn_user)?.gender
     return c.turn_user === me
       ? <span className="chip turn"><Avatar gender={g} size={20} />Giliran kamu</span>
@@ -70,7 +94,34 @@ export default function Chores({ chores, members, me, isOwner, name, rpc, goConf
             ) : (
               <>
                 <div className="row between"><h3>{c.name}</h3>{chip(c)}</div>
-                {c.status === 'todo' && mine && <Slide label="Geser kalau sudah selesai" doneLabel="Selesai" onDone={() => rpc('mark_done', { c_id: c.id })} />}
+                {c.status === 'todo' && mine && (
+                  <>
+                    <div className="row photo-row">
+                      {photos[c.id] ? (
+                        <>
+                          <img className="thumb" src={photos[c.id].url} alt={`Foto bukti ${c.name}`} />
+                          <span className="caption muted grow">Foto bukti siap dikirim.</span>
+                          <button type="button" className="linkbtn" onClick={() => pick(c.id)}>Hapus foto</button>
+                        </>
+                      ) : (
+                        <label className="btn small ghost file">
+                          <Icon name="camera" size={18} />Tambah foto bukti
+                          <input type="file" accept="image/*" capture="environment" onChange={(e) => pick(c.id, e.target.files?.[0])} />
+                        </label>
+                      )}
+                      <span className="caption muted">Opsional</span>
+                    </div>
+                    <Slide label="Geser kalau sudah selesai" doneLabel="Selesai" onDone={() => finish(c)} />
+                    {other && <button type="button" className="linkbtn" style={{ justifySelf: 'start' }} onClick={() => { setToSkip(c); setReason('') }}>Nggak bisa sekarang? Minta lewati giliran</button>}
+                  </>
+                )}
+                {c.status === 'skip_requested' && mine && (
+                  <div className="row between wrap">
+                    <p className="muted">Menunggu {otherName} menyetujui. Alasan: “{c.skip_reason}”</p>
+                    <button type="button" className="linkbtn" onClick={() => rpc('cancel_skip', { c_id: c.id })}>Batalkan</button>
+                  </div>
+                )}
+                {c.status === 'skip_requested' && !mine && <button className="btn small secondary" onClick={goConfirm}>Buka halaman konfirmasi</button>}
                 {c.status === 'todo' && !mine && <p className="muted">Menunggu {name(c.turn_user)} mengerjakan.</p>}
                 {c.status === 'awaiting' && mine && <p className="muted">Menunggu {otherName} mengonfirmasi.</p>}
                 {c.status === 'awaiting' && !mine && <button className="btn small secondary" onClick={goConfirm}>Buka halaman konfirmasi</button>}
@@ -98,6 +149,14 @@ export default function Chores({ chores, members, me, isOwner, name, rpc, goConf
           </form>
         </details>
       )}
+      <ConfirmDialog open={!!toSkip} tone="primary" title="Lewati giliran?" confirmLabel="Kirim permintaan" disabled={!reason.trim()}
+        onClose={() => setToSkip(null)} onConfirm={() => toSkip && rpc('request_skip', { c_id: toSkip.id, reason })}>
+        <p>{otherName} akan diminta mengerjakan <strong>{toSkip?.name}</strong> kali ini. Setelah dia selesai, giliran kembali ke kamu.</p>
+        <div className="field">
+          <label htmlFor="skip-reason">Alasan</label>
+          <input id="skip-reason" maxLength={120} placeholder="Contoh: lagi sakit, keluar kota" value={reason} onChange={(e) => setReason(e.target.value)} />
+        </div>
+      </ConfirmDialog>
       <ConfirmDialog open={!!toDelete} title="Hapus tugas?" confirmLabel="Ya, hapus" onClose={() => setToDelete(null)} onConfirm={() => toDelete && rpc('delete_chore', { c_id: toDelete.id })}>
         <p>Tugas <strong>{toDelete?.name}</strong> akan hilang dari daftar kalian berdua. Riwayat yang sudah tercatat tetap ada.</p>
       </ConfirmDialog>

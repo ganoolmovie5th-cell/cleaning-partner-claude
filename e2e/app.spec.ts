@@ -6,14 +6,15 @@ const members = [
   { user_id: OWNER, display_name: 'Aku', username: 'aku', role: 'owner', gender: 'cowok', username_changed: false },
   { user_id: PARTNER, display_name: 'Dia', username: 'dia', role: 'member', gender: 'cewek', username_changed: true },
 ]
+const C = { proof_path: null, skip_reason: null }
 const chores = [
-  { id: 'c1', name: 'Menyapu', turn_user: OWNER, status: 'todo' },
-  { id: 'c2', name: 'Cuci piring', turn_user: PARTNER, status: 'todo' },
-  { id: 'c3', name: 'Lipat baju', turn_user: PARTNER, status: 'proposed' },
+  { id: 'c1', name: 'Menyapu', turn_user: OWNER, status: 'todo', ...C },
+  { id: 'c2', name: 'Cuci piring', turn_user: PARTNER, status: 'todo', ...C },
+  { id: 'c3', name: 'Lipat baju', turn_user: PARTNER, status: 'proposed', ...C },
 ]
 const noOverflow = (page: Page) => page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)
 
-async function mock(page: Page, me: string, mem: unknown[] = members) {
+async function mock(page: Page, me: string, mem: unknown[] = members, ch: unknown[] = chores, lg: unknown[] = []) {
   await page.addInitScript(([id]) => {
     localStorage.setItem('sb-localhost-auth-token', JSON.stringify({
       access_token: 'x.y.z', refresh_token: 'r', token_type: 'bearer', expires_in: 86400,
@@ -24,8 +25,11 @@ async function mock(page: Page, me: string, mem: unknown[] = members) {
   const json = (body: unknown) => ({ status: 200, contentType: 'application/json', body: JSON.stringify(body) })
   await page.route('**/rest/v1/households*', (r) => r.fulfill(json({ id: 'h', name: 'Rumah Kita', invite_code: 'abc12345' })))
   await page.route('**/rest/v1/members*', (r) => r.fulfill(json(mem)))
-  await page.route('**/rest/v1/chores*', (r) => r.fulfill(json(chores)))
-  await page.route('**/rest/v1/logs*', (r) => r.fulfill(json([])))
+  await page.route('**/rest/v1/chores*', (r) => r.fulfill(json(ch)))
+  await page.route('**/rest/v1/logs*', (r) => r.fulfill(json(lg)))
+  await page.route('**/storage/v1/object/sign/**', (r) => r.fulfill(json({ signedURL: '/object/sign/proofs/x.jpg?token=t' })))
+  await page.route('**/storage/v1/object/sign/proofs/x.jpg*', (r) => r.fulfill({ path: 'public/og.png' }))
+  await page.route('**/storage/v1/object/proofs/**', (r) => { calls.push('upload:' + new URL(r.request().url()).pathname.split('/proofs/')[1]); r.fulfill(json({ Key: 'x' })) })
   await page.route('**/rest/v1/rpc/*', (r) => { calls.push(new URL(r.request().url()).pathname.split('/').pop()!); r.fulfill(json(null)) })
   return calls
 }
@@ -235,4 +239,68 @@ test('partner yang sudah pernah ganti username tidak melihat tombol ganti', asyn
   await page.getByRole('tab', { name: 'Rumah' }).click()
   await expect(page.getByText(/Sudah pernah diganti/)).toBeVisible()
   await expect(page.getByRole('button', { name: 'Ganti username' })).toHaveCount(0)
+})
+
+test('foto bukti: dikecilkan, diunggah ke folder rumah, lalu mark_done membawa path', async ({ page }) => {
+  const calls = await mock(page, OWNER)
+  let body = ''
+  page.on('request', (r) => { if (r.url().includes('/rpc/mark_done')) body = r.postData() ?? '' })
+  await page.goto('/')
+  const png = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAIAAAACCAIAAAD91JpzAAAAFklEQVR4nGP8z8DAwMDAxMDAwMDAAAANHQEDasKb6QAAAABJRU5ErkJggg==', 'base64')
+  await page.locator('input[type=file]').first().setInputFiles({ name: 'bukti.png', mimeType: 'image/png', buffer: png })
+  await expect(page.getByAltText('Foto bukti Menyapu')).toBeVisible()
+  await page.getByRole('button', { name: 'Geser kalau sudah selesai' }).focus()
+  await page.keyboard.press('Enter')
+  await expect.poll(() => calls.find((c) => c.startsWith('upload:'))).toMatch(/^upload:h\/c1\/.+\.jpg$/)
+  await expect.poll(() => body).toContain('"proof":"h/c1/')
+})
+
+test('lewati giliran: alasan wajib, permintaan terkirim', async ({ page }) => {
+  const calls = await mock(page, OWNER)
+  await page.goto('/')
+  await page.getByRole('button', { name: /Minta lewati giliran/ }).click()
+  const dlg = page.getByRole('dialog', { name: 'Lewati giliran?' })
+  await expect(dlg.getByRole('button', { name: 'Kirim permintaan' })).toBeDisabled()
+  await dlg.getByLabel('Alasan').fill('lagi sakit')
+  await dlg.getByRole('button', { name: 'Kirim permintaan' }).click()
+  await expect.poll(() => calls).toContain('request_skip')
+})
+
+test('partner: setujui lewati giliran dan lihat foto bukti di Konfirmasi', async ({ page }) => {
+  const ch = [
+    { id: 's1', name: 'Buang sampah', turn_user: OWNER, status: 'skip_requested', proof_path: null, skip_reason: 'keluar kota' },
+    { id: 'a1', name: 'Menyapu', turn_user: OWNER, status: 'awaiting', proof_path: 'h/a1/x.jpg', skip_reason: null },
+  ]
+  const calls = await mock(page, PARTNER, members, ch)
+  await page.goto('/')
+  await page.getByRole('tab', { name: /Konfirmasi/ }).click()
+  await expect(page.getByText(/keluar kota/)).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Lihat Foto bukti Menyapu lebih besar' })).toBeVisible()
+  await expect.poll(() => page.locator('.proof img').evaluate((i: HTMLImageElement) => i.complete && i.naturalWidth > 0)).toBe(true)
+  await page.getByRole('button', { name: 'Geser untuk setuju' }).focus()
+  await page.keyboard.press('Enter')
+  await expect.poll(() => calls).toContain('approve_skip')
+})
+
+test('ringkasan mingguan: hitung per orang, lewati tidak dihitung sebagai kerja', async ({ page }) => {
+  const now = new Date().toISOString()
+  const old = new Date(Date.now() - 8 * 86400000).toISOString()
+  const L = (id: string, by: string, at: string, kind = 'done') => ({ id, chore_name: 'Menyapu', done_by: by, confirmed_by: by === OWNER ? PARTNER : OWNER, created_at: at, kind, proof_path: null, note: kind === 'skip' ? 'sakit' : null })
+  await mock(page, OWNER, members, chores, [L('1', OWNER, now), L('2', OWNER, now), L('3', PARTNER, now, 'skip'), L('4', PARTNER, old)])
+  await page.goto('/')
+  await page.getByRole('tab', { name: 'Riwayat' }).click()
+  const wk = page.locator('.weekly')
+  await expect(wk.locator('.wk-person').first()).toContainText('2 tugas')
+  await expect(wk.locator('.wk-person').nth(1)).toContainText('0 tugas')
+  await expect(wk).toContainText('1 giliran dilewati')
+  await expect(page.getByText('Dilewati', { exact: true })).toBeVisible()
+})
+
+test('foto bukti gagal dimuat: tampil pesan, bukan gambar rusak', async ({ page }) => {
+  const ch = [{ id: 'a1', name: 'Menyapu', turn_user: OWNER, status: 'awaiting', proof_path: 'h/a1/x.jpg', skip_reason: null }]
+  await mock(page, PARTNER, members, ch)
+  await page.route('**/storage/v1/object/sign/proofs/x.jpg*', (r) => r.fulfill({ status: 404, body: '' }))
+  await page.goto('/')
+  await page.getByRole('tab', { name: /Konfirmasi/ }).click()
+  await expect(page.getByText('Foto bukti tidak bisa dimuat.')).toBeVisible()
 })

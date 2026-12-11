@@ -1,10 +1,18 @@
+import { existsSync } from 'node:fs'
 import { defineConfig } from '@playwright/test'
+
+// Tes live membaca akun tes dari .env.test.local (tidak di-commit).
+if (existsSync('.env.test.local')) process.loadEnvFile('.env.test.local')
+const live = !!process.env.LIVE_URL
+
 export default defineConfig({
   testDir: 'e2e',
-  webServer: { command: 'npm run build && npm run preview -- --port 4399', url: 'http://localhost:4399', reuseExistingServer: false, timeout: 120000 },
-  use: { baseURL: 'http://localhost:4399' },
-  projects: [
-    { name: 'desktop', use: { viewport: { width: 1280, height: 800 } } },
-    { name: 'mobile', use: { viewport: { width: 390, height: 844 } } },
-  ],
+  webServer: live ? undefined : { command: 'npm run build && npm run preview -- --port 4399', url: 'http://localhost:4399', reuseExistingServer: false, timeout: 120000 },
+  use: { baseURL: live ? process.env.LIVE_URL : 'http://localhost:4399', trace: 'retain-on-failure', screenshot: 'only-on-failure' },
+  projects: live
+    ? [{ name: 'live', testMatch: /live\.spec\.ts/, use: { viewport: { width: 390, height: 844 } }, timeout: 90000 }]
+    : [
+        { name: 'desktop', testIgnore: /live\.spec\.ts/, use: { viewport: { width: 1280, height: 800 } } },
+        { name: 'mobile', testIgnore: /live\.spec\.ts/, use: { viewport: { width: 390, height: 844 } } },
+      ],
 })
