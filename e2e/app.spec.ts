@@ -6,12 +6,13 @@ const members = [
   { user_id: OWNER, display_name: 'Aku', username: 'aku', role: 'owner', gender: 'cowok', username_changed: false },
   { user_id: PARTNER, display_name: 'Dia', username: 'dia', role: 'member', gender: 'cewek', username_changed: true },
 ]
-const C = { proof_path: null, skip_reason: null }
+const C = { proof_path: null, skip_reason: null, pending_turn: null }
 const chores = [
   { id: 'c1', name: 'Menyapu', turn_user: OWNER, status: 'todo', ...C },
   { id: 'c2', name: 'Cuci piring', turn_user: PARTNER, status: 'todo', ...C },
   { id: 'c3', name: 'Lipat baju', turn_user: PARTNER, status: 'proposed', ...C },
 ]
+const openCard = (page: Page, name: string) => page.locator('details.chore summary').filter({ has: page.getByRole('heading', { name, exact: true }) }).click()
 const noOverflow = (page: Page) => page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)
 
 async function mock(page: Page, me: string, mem: unknown[] = members, ch: unknown[] = chores, lg: unknown[] = []) {
@@ -88,21 +89,52 @@ test('404 dan privasi', async ({ page }) => {
   await expect(page).toHaveTitle(/privasi/i)
 })
 
-test('pemilik: geser selesai, form tambah berubah + jadi -, bisa ubah/hapus', async ({ page }) => {
+test('pemilik: kartu tertutup, tombol tambah di atas membuka popup, geser selesai', async ({ page }) => {
   const calls = await mock(page, OWNER)
   await page.goto('/')
   await expect(page.getByRole('heading', { name: 'Menyapu' })).toBeVisible()
   await expect(page.getByText('Menunggu Dia menerima')).toBeVisible()
-  await expect(page.getByRole('button', { name: 'Ubah' }).first()).toBeVisible()
+  const slide = page.getByRole('button', { name: 'Geser kalau sudah selesai' })
+  await expect(slide).toBeHidden()
   expect(await noOverflow(page)).toBe(true)
-  const summary = page.getByText('Tambah tugas').first()
-  await expect(page.locator('details.add')).not.toHaveAttribute('open', '')
-  await summary.click()
-  await expect(page.locator('details.add')).toHaveAttribute('open', '')
-  await page.getByRole('button', { name: 'Geser kalau sudah selesai' }).focus()
+  const addBtn = page.getByRole('button', { name: 'Tambah tugas' })
+  const firstCard = page.locator('details.chore').first()
+  expect((await addBtn.boundingBox())!.y).toBeLessThan((await firstCard.boundingBox())!.y)
+  await addBtn.click()
+  const dlg = page.getByRole('dialog', { name: 'Tambah tugas' })
+  await expect(dlg.getByRole('button', { name: 'Simpan', exact: true })).toBeDisabled()
+  await dlg.getByLabel('Nama tugas').fill('Buang sampah')
+  await dlg.getByRole('button', { name: 'Simpan', exact: true }).click()
+  await expect.poll(() => calls).toContain('add_chore')
+  await openCard(page, 'Menyapu')
+  await expect(page.getByRole('button', { name: 'Ubah' }).first()).toBeVisible()
+  await slide.focus()
   await page.keyboard.press('Enter')
   await expect(page.getByText('Selesai', { exact: true })).toBeVisible()
   await expect.poll(() => calls).toContain('mark_done')
+})
+
+test('ubah giliran jadi usulan, partner setuju di Konfirmasi', async ({ page }) => {
+  const calls = await mock(page, OWNER)
+  await page.goto('/')
+  await openCard(page, 'Menyapu')
+  await page.getByRole('button', { name: 'Ubah' }).first().click()
+  await page.getByLabel('Giliran sekarang').selectOption({ label: 'Dia' })
+  await expect(page.getByText(/baru berlaku setelah dia setuju/)).toBeVisible()
+  await page.getByRole('button', { name: 'Simpan', exact: true }).click()
+  await expect.poll(() => calls).toContain('edit_chore')
+})
+
+test('partner melihat usulan ganti giliran dan menyetujui', async ({ page }) => {
+  const ch = [{ id: 'c1', name: 'Menyapu', turn_user: OWNER, status: 'todo', ...C, pending_turn: PARTNER }]
+  const calls = await mock(page, PARTNER, members, ch)
+  await page.goto('/')
+  await expect(page.getByText('Usul ganti giliran')).toBeVisible()
+  await page.getByRole('tab', { name: /Konfirmasi/ }).click()
+  await expect(page.getByText(/mengusulkan giliran pindah dari/)).toBeVisible()
+  await page.getByRole('button', { name: 'Geser untuk setuju ganti giliran' }).focus()
+  await page.keyboard.press('Enter')
+  await expect.poll(() => calls).toContain('approve_turn_change')
 })
 
 test('partner: tidak bisa tambah/ubah/hapus, menerima tugas baru di Konfirmasi', async ({ page }) => {
@@ -201,6 +233,7 @@ test('hapus tugas lewat popup, bukan confirm() bawaan browser', async ({ page })
   let nativeDialog = false
   page.on('dialog', (d) => { nativeDialog = true; d.dismiss() })
   await page.goto('/')
+  await openCard(page, 'Menyapu')
   await page.getByRole('button', { name: 'Hapus' }).first().click()
   const dlg = page.getByRole('dialog', { name: 'Hapus tugas?' })
   await expect(dlg).toBeVisible()
@@ -251,6 +284,7 @@ test('foto bukti: dikecilkan, diunggah ke folder rumah, lalu mark_done membawa p
   page.on('request', (r) => { if (r.url().includes('/rpc/mark_done')) body = r.postData() ?? '' })
   await page.goto('/')
   const png = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAIAAAACCAIAAAD91JpzAAAAFklEQVR4nGP8z8DAwMDAxMDAwMDAAAANHQEDasKb6QAAAABJRU5ErkJggg==', 'base64')
+  await openCard(page, 'Menyapu')
   await page.locator('input[type=file]').first().setInputFiles({ name: 'bukti.png', mimeType: 'image/png', buffer: png })
   await expect(page.getByAltText('Foto bukti Menyapu')).toBeVisible()
   await page.getByRole('button', { name: 'Geser kalau sudah selesai' }).focus()
@@ -262,6 +296,7 @@ test('foto bukti: dikecilkan, diunggah ke folder rumah, lalu mark_done membawa p
 test('lewati giliran: alasan wajib, permintaan terkirim', async ({ page }) => {
   const calls = await mock(page, OWNER)
   await page.goto('/')
+  await openCard(page, 'Menyapu')
   await page.getByRole('button', { name: /Minta lewati giliran/ }).click()
   const dlg = page.getByRole('dialog', { name: 'Lewati giliran?' })
   await expect(dlg.getByRole('button', { name: 'Kirim permintaan' })).toBeDisabled()

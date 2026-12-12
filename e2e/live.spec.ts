@@ -22,7 +22,7 @@ async function login(browser: Browser, acc: { user: string; pass: string }) {
   return { page, errors }
 }
 const tab = (p: Page, n: RegExp | string) => p.getByRole('tab', { name: n }).click()
-const card = (p: Page, name: string) => p.locator('.card').filter({ has: p.getByRole('heading', { name, exact: true }) })
+const card = (p: Page, name: string) => p.locator('.card').filter({ has: p.getByRole('heading', { name, exact: true }) }).first()
 // Geser lalu tunggu RPC-nya benar-benar selesai (slider menunda aksi 700ms untuk animasi).
 const slide = async (p: Page, name: string, label: string, fn: string) => {
   const done = p.waitForResponse((r) => r.url().includes(`/rpc/${fn}`), { timeout: 20000 })
@@ -31,6 +31,7 @@ const slide = async (p: Page, name: string, label: string, fn: string) => {
   const r = await done
   expect(r.ok(), `${fn} gagal: ${await r.text()}`).toBe(true)
 }
+const openCard = async (p: Page, name: string) => { const d = card(p, name); if (!(await d.getAttribute('open') !== null)) await d.locator('summary').click() }
 const refresh = async (p: Page) => { await p.reload(); await expect(p.getByRole('tablist').first()).toBeVisible() }
 
 let cleanup: (() => Promise<void>) | null = null
@@ -42,15 +43,17 @@ test('alur lengkap: tambah, terima, foto bukti, konfirmasi, lewati, ringkasan, h
   const chore = `E2E ${Date.now().toString(36)}`
 
   // A menambah tugas, giliran pertama A.
-  await a.page.locator('details.add summary').click()
-  await a.page.getByLabel('Nama tugas').fill(chore)
-  await a.page.getByRole('button', { name: 'Simpan tugas' }).click()
+  await a.page.getByRole('button', { name: 'Tambah tugas' }).click()
+  const addDlg = a.page.getByRole('dialog', { name: 'Tambah tugas' })
+  await addDlg.getByLabel('Nama tugas').fill(chore)
+  await addDlg.getByRole('button', { name: 'Simpan', exact: true }).click()
   await expect(card(a.page, chore)).toContainText('menerima')
   cleanup = async () => {
     // Kalau tes gagal di tengah, hapus tugas tes lewat UI pemilik.
     if (await card(a.page, chore).count() === 0) await refresh(a.page)
     if (await card(a.page, chore).count() === 0) return
     await tab(a.page, 'Tugas')
+    await openCard(a.page, chore)
     await card(a.page, chore).getByRole('button', { name: 'Hapus' }).click()
     await a.page.getByRole('dialog', { name: 'Hapus tugas?' }).getByRole('button', { name: 'Ya, hapus' }).click()
   }
@@ -63,6 +66,7 @@ test('alur lengkap: tambah, terima, foto bukti, konfirmasi, lewati, ringkasan, h
 
   // A selesai dengan foto bukti.
   const png = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAIAAAACCAIAAAD91JpzAAAAFklEQVR4nGP8z8DAwMDAxMDAwMDAAAANHQEDasKb6QAAAABJRU5ErkJggg==', 'base64')
+  await openCard(a.page, chore)
   await card(a.page, chore).locator('input[type=file]').setInputFiles({ name: 'bukti.png', mimeType: 'image/png', buffer: png })
   await slide(a.page, chore, 'Geser kalau sudah selesai', 'mark_done')
   await expect(card(a.page, chore)).toContainText('Menunggu konfirmasi', { timeout: 15000 })
@@ -78,6 +82,7 @@ test('alur lengkap: tambah, terima, foto bukti, konfirmasi, lewati, ringkasan, h
   await expect(card(b.page, chore)).toContainText('Giliran kamu', { timeout: 15000 })
 
   // B minta lewati, A setuju. Giliran pindah ke A.
+  await openCard(b.page, chore)
   await card(b.page, chore).getByRole('button', { name: /Minta lewati giliran/ }).click()
   await b.page.getByRole('dialog', { name: 'Lewati giliran?' }).getByLabel('Alasan').fill('tes otomatis')
   await b.page.getByRole('button', { name: 'Kirim permintaan' }).click()
@@ -97,6 +102,7 @@ test('alur lengkap: tambah, terima, foto bukti, konfirmasi, lewati, ringkasan, h
 
   // Bersihkan: A menghapus tugas lewat popup.
   await tab(a.page, 'Tugas')
+  await openCard(a.page, chore)
   await card(a.page, chore).getByRole('button', { name: 'Hapus' }).click()
   await a.page.getByRole('dialog', { name: 'Hapus tugas?' }).getByRole('button', { name: 'Ya, hapus' }).click()
   await expect(card(a.page, chore)).toHaveCount(0)
@@ -107,7 +113,7 @@ test('alur lengkap: tambah, terima, foto bukti, konfirmasi, lewati, ringkasan, h
 
 test('partner tidak bisa mengatur tugas dan nama rumah', async ({ browser }) => {
   const b = await login(browser, B)
-  await expect(b.page.getByText('Tambah tugas')).toHaveCount(0)
+  await expect(b.page.getByRole('button', { name: 'Tambah tugas' })).toHaveCount(0)
   await expect(b.page.getByRole('button', { name: 'Ubah' })).toHaveCount(0)
   await tab(b.page, 'Rumah')
   await expect(b.page.getByLabel('Nama rumah')).toHaveCount(0)

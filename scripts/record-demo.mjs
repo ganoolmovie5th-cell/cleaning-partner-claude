@@ -12,10 +12,10 @@ const st = {
     { user_id: DIA, display_name: 'Nadia', username: 'nadia', role: 'member', gender: 'cewek', username_changed: false },
   ],
   chores: [
-    { id: 'c1', name: 'Menyapu', turn_user: ME, status: 'todo', proof_path: null, skip_reason: null },
-    { id: 'c3', name: 'Buang sampah', turn_user: DIA, status: 'awaiting', proof_path: 'h/c3/demo.jpg', skip_reason: null },
-    { id: 'c2', name: 'Cuci piring', turn_user: DIA, status: 'todo', proof_path: null, skip_reason: null },
-    { id: 'c4', name: 'Beli galon', turn_user: ME, status: 'todo', proof_path: null, skip_reason: null },
+    { id: 'c1', name: 'Menyapu', turn_user: ME, status: 'todo', proof_path: null, skip_reason: null, pending_turn: null },
+    { id: 'c3', name: 'Buang sampah', turn_user: DIA, status: 'awaiting', proof_path: 'h/c3/demo.jpg', skip_reason: null, pending_turn: null },
+    { id: 'c2', name: 'Cuci piring', turn_user: DIA, status: 'todo', proof_path: null, skip_reason: null, pending_turn: null },
+    { id: 'c4', name: 'Beli galon', turn_user: ME, status: 'todo', proof_path: null, skip_reason: null, pending_turn: null },
   ],
   logs: [
     { id: 'l1', chore_name: 'Cuci piring', done_by: ME, confirmed_by: DIA, created_at: day(0.2), kind: 'done', proof_path: null, note: null },
@@ -83,7 +83,8 @@ await page.getByRole('heading', { name: 'Menyapu' }).waitFor()
 await wait(700)
 await cap('1', 'Tiap tugas punya giliran sendiri. Kartu hijau = giliran kamu.')
 await wait(2600)
-await cap('2', 'Sudah selesai? Geser tombolnya.')
+await cap('2', 'Buka tugasnya, lalu geser kalau sudah selesai.')
+await click(page.locator('details.chore summary').first())
 await wait(900)
 await drag(page.getByRole('button', { name: 'Geser kalau sudah selesai' }).first())
 await wait(1300)
@@ -105,6 +106,8 @@ await page.mouse.wheel(0, -420); await wait(800)
 await cap('7', 'Nggak bisa ngerjain? Minta lewati giliran ke partner.')
 await click(page.getByRole('tab', { name: 'Tugas' }))
 await wait(700)
+await click(page.locator('details.chore summary').filter({ hasText: 'Beli galon' }))
+await wait(600)
 await click(page.getByRole('button', { name: /Minta lewati giliran/ }).first())
 await wait(600)
 await page.getByLabel('Alasan').pressSequentially('lagi keluar kota', { delay: 70 })

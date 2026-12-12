@@ -57,6 +57,7 @@ create unique index if not exists members_username_key on members (lower(usernam
 alter table chores drop constraint if exists chores_status_check;
 alter table chores add constraint chores_status_check check (status in ('todo', 'awaiting', 'proposed', 'rejected', 'skip_requested'));
 alter table chores add column if not exists proof_path text;
+alter table chores add column if not exists pending_turn uuid references auth.users on delete set null;
 alter table chores add column if not exists skip_reason text check (char_length(skip_reason) <= 120);
 alter table logs add column if not exists kind text not null default 'done' check (kind in ('done', 'skip'));
 alter table logs add column if not exists proof_path text;
@@ -198,18 +199,50 @@ begin
   values (hid, trim(c_name), assignee, case when has_partner then 'proposed' else 'todo' end);
 end $$;
 
+-- Nama langsung berubah. Ganti giliran pada tugas yang sudah jalan jadi usulan sampai partner setuju.
 create or replace function edit_chore(c_id uuid, c_name text, assignee uuid) returns void
 language plpgsql security definer set search_path = public as $$
-declare hid uuid := my_household(); has_partner boolean; cur text;
+declare hid uuid := my_household(); has_partner boolean; c chores;
 begin
   if not is_owner() then raise exception 'Hanya pembuat rumah yang boleh mengubah tugas'; end if;
   if not exists (select 1 from members where user_id = assignee and household_id = hid) then raise exception 'Orang tidak valid'; end if;
-  select status into cur from chores where id = c_id and household_id = hid;
-  if cur is null then raise exception 'Tugas tidak ditemukan'; end if;
+  select * into c from chores where id = c_id and household_id = hid for update;
+  if not found then raise exception 'Tugas tidak ditemukan'; end if;
   select count(*) >= 2 into has_partner from members where household_id = hid;
-  update chores set name = trim(c_name), turn_user = assignee,
-    status = case when cur in ('proposed', 'rejected') and has_partner then 'proposed' else 'todo' end
-  where id = c_id;
+  if c.status in ('proposed', 'rejected') then
+    update chores set name = trim(c_name), turn_user = assignee, status = case when has_partner then 'proposed' else 'todo' end where id = c_id;
+  elsif not has_partner then
+    update chores set name = trim(c_name), turn_user = assignee, pending_turn = null where id = c_id;
+  else
+    if assignee <> c.turn_user and c.status <> 'todo' then raise exception 'Giliran hanya bisa diubah saat tugas belum dikerjakan'; end if;
+    update chores set name = trim(c_name), pending_turn = case when assignee = c.turn_user then null else assignee end where id = c_id;
+  end if;
+end $$;
+
+create or replace function cancel_turn_change(c_id uuid) returns void
+language plpgsql security definer set search_path = public as $$
+begin
+  if not is_owner() then raise exception 'Hanya pembuat rumah yang boleh membatalkan'; end if;
+  update chores set pending_turn = null where id = c_id and household_id = my_household() and pending_turn is not null;
+  if not found then raise exception 'Tidak ada usulan ganti giliran'; end if;
+end $$;
+
+-- Partner menyetujui atau menolak usulan ganti giliran.
+create or replace function approve_turn_change(c_id uuid) returns void
+language plpgsql security definer set search_path = public as $$
+begin
+  if is_owner() then raise exception 'Usulan ganti giliran disetujui oleh partner'; end if;
+  update chores set turn_user = pending_turn, pending_turn = null
+  where id = c_id and household_id = my_household() and pending_turn is not null and status = 'todo';
+  if not found then raise exception 'Tidak ada usulan ganti giliran'; end if;
+end $$;
+
+create or replace function reject_turn_change(c_id uuid) returns void
+language plpgsql security definer set search_path = public as $$
+begin
+  if is_owner() then raise exception 'Usulan ganti giliran ditolak oleh partner'; end if;
+  update chores set pending_turn = null where id = c_id and household_id = my_household() and pending_turn is not null;
+  if not found then raise exception 'Tidak ada usulan ganti giliran'; end if;
 end $$;
 
 create or replace function delete_chore(c_id uuid) returns void
@@ -242,7 +275,7 @@ create or replace function mark_done(c_id uuid, proof text default null) returns
 language plpgsql security definer set search_path = public as $$
 begin
   if proof is not null and split_part(proof, '/', 1) <> my_household()::text then raise exception 'Foto tidak valid'; end if;
-  update chores set status = 'awaiting', proof_path = proof
+  update chores set status = 'awaiting', proof_path = proof, pending_turn = null
   where id = c_id and household_id = my_household() and turn_user = auth.uid() and status = 'todo';
   if not found then raise exception 'Bukan giliran kamu'; end if;
 end $$;
@@ -258,7 +291,7 @@ begin
   if not found then raise exception 'Tidak ada yang perlu dikonfirmasi'; end if;
   insert into logs (household_id, chore_name, done_by, confirmed_by, proof_path)
   values (c.household_id, c.name, c.turn_user, auth.uid(), c.proof_path);
-  update chores set turn_user = auth.uid(), status = 'todo', proof_path = null where id = c_id;
+  update chores set turn_user = auth.uid(), status = 'todo', proof_path = null, pending_turn = null where id = c_id;
 end $$;
 
 -- Partner menolak. Giliran tetap di pengerjanya.
@@ -276,7 +309,7 @@ language plpgsql security definer set search_path = public as $$
 begin
   if char_length(trim(coalesce(reason, ''))) = 0 then raise exception 'Tulis alasannya dulu'; end if;
   if (select count(*) from members where household_id = my_household()) < 2 then raise exception 'Partner belum gabung'; end if;
-  update chores set status = 'skip_requested', skip_reason = left(trim(reason), 120)
+  update chores set status = 'skip_requested', skip_reason = left(trim(reason), 120), pending_turn = null
   where id = c_id and household_id = my_household() and turn_user = auth.uid() and status = 'todo';
   if not found then raise exception 'Bukan giliran kamu'; end if;
 end $$;
@@ -299,7 +332,7 @@ begin
   if not found then raise exception 'Tidak ada permintaan lewati'; end if;
   insert into logs (household_id, chore_name, done_by, confirmed_by, kind, note)
   values (c.household_id, c.name, c.turn_user, auth.uid(), 'skip', c.skip_reason);
-  update chores set turn_user = auth.uid(), status = 'todo', skip_reason = null where id = c_id;
+  update chores set turn_user = auth.uid(), status = 'todo', skip_reason = null, pending_turn = null where id = c_id;
 end $$;
 
 create or replace function reject_skip(c_id uuid) returns void

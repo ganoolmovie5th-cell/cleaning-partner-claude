@@ -158,7 +158,7 @@ Indonesian, informal, short. Say "giliran kamu", never "assigned". No blame word
 - Demo video: 28-second screen recording of the real app with demo data, in a phone frame (10px on-surface border, 40px radius). Muted, looping, autoplay. With reduced motion it stays paused with controls. Landing goes two columns from 900px: copy left, phone right.
 - Logo: a broom on the primary tile, bristles in terracotta.
 - Add-task disclosure: a round plus icon that turns into a minus when open.
-- Chore card: name, a turn chip, and one action area.
+- Chore card: collapsed by default (`<details>`), showing only the name, the status chip and a chevron, so long lists stay short. Tap to open the actions (photo, slider, skip, edit, delete). The add button sits at the top next to the summary line and opens a dialog. Changing whose turn it is becomes a proposal the partner approves in Konfirmasi.
 - Fairness bar: two stacked segments per chore, one per person, labeled with counts.
 
 ## Do's and Don'ts

@@ -39,7 +39,7 @@ export default function Home({ session }: { session: Session }) {
     const [h, m, c, l] = await Promise.all([
       supabase.from('households').select('id,name,invite_code').maybeSingle(),
       supabase.from('members').select('user_id,display_name,username,role,gender,username_changed').order('created_at'),
-      supabase.from('chores').select('id,name,turn_user,status,proof_path,skip_reason').order('created_at'),
+      supabase.from('chores').select('id,name,turn_user,status,proof_path,skip_reason,pending_turn').order('created_at'),
       supabase.from('logs').select('id,chore_name,done_by,confirmed_by,created_at,kind,proof_path,note').order('created_at', { ascending: false }).limit(300),
     ])
     const e = h.error || m.error || c.error || l.error
@@ -77,7 +77,8 @@ export default function Home({ session }: { session: Session }) {
   const proposals = isOwner ? [] : chores.filter((c) => c.status === 'proposed')
   const toConfirm = chores.filter((c) => c.status === 'awaiting' && c.turn_user !== me)
   const skips = chores.filter((c) => c.status === 'skip_requested' && c.turn_user !== me)
-  const pending = proposals.length + toConfirm.length + skips.length
+  const turnChanges = isOwner ? [] : chores.filter((c) => c.pending_turn && c.status === 'todo')
+  const pending = proposals.length + toConfirm.length + skips.length + turnChanges.length
 
   if (loading) return <div className="page" aria-busy="true"><div className="skeleton" /><div className="skeleton" /><div className="skeleton" /></div>
   if (!house) return <Onboarding session={session} rpc={rpc} err={err} />
@@ -130,6 +131,15 @@ export default function Home({ session }: { session: Session }) {
                 <p className="muted">{owner?.display_name ?? 'Pemilik rumah'} mengajukan tugas ini. Giliran pertama: {name(c.turn_user)}. Mau diterima?</p>
                 <Slide tone="secondary" label="Geser untuk menerima" doneLabel="Diterima" onDone={() => rpc('accept_chore', { c_id: c.id })} />
                 <button className="btn small ghost" onClick={() => rpc('reject_chore', { c_id: c.id })}>Tolak tugas ini</button>
+              </div>
+            ))}
+            {turnChanges.map((c) => (
+              <div className="card" key={'t' + c.id}>
+                <span className="chip wait" style={{ justifySelf: 'start' }}>Usul ganti giliran</span>
+                <h3>{c.name}</h3>
+                <p className="muted">{owner?.display_name ?? 'Pemilik rumah'} mengusulkan giliran pindah dari <strong>{name(c.turn_user)}</strong> ke <strong>{name(c.pending_turn!)}</strong>. Setuju?</p>
+                <Slide tone="secondary" label="Geser untuk setuju ganti giliran" doneLabel="Disetujui" onDone={() => rpc('approve_turn_change', { c_id: c.id })} />
+                <button className="btn small ghost" onClick={() => rpc('reject_turn_change', { c_id: c.id })}>Tolak, tetap {name(c.turn_user)}</button>
               </div>
             ))}
             {skips.map((c) => (
