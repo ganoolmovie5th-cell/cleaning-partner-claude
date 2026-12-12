@@ -26,3 +26,11 @@ Di Supabase, Authentication > URL Configuration: isi Site URL dengan domain itu.
 
 - `npm run test:e2e`: semua layar dengan backend Supabase dimock.
 - `npm run test:live`: alur lengkap di situs asli dengan 2 akun tes. Salin `.env.test.example` ke `.env.test.local` dan isi akunnya. Tes membuat tugas `E2E ...`, menjalankan semua alur, lalu menghapusnya. Riwayat tes tetap tercatat, jadi pakai rumah khusus tes.
+
+## Video demo landing
+
+`public/demo.mp4` direkam dari aplikasi asli dengan data contoh. Rekam ulang setelah UI berubah:
+
+1. `npm run build && npm run preview -- --port 4399`
+2. Di terminal lain: `node scripts/record-demo.mjs` (hasil: `/tmp/demo-video/raw.webm`)
+3. Ubah ke MP4 dengan ffmpeg: `ffmpeg -ss 0.8 -i /tmp/demo-video/raw.webm -an -c:v libx264 -pix_fmt yuv420p -crf 22 -movflags +faststart public/demo.mp4`

@@ -42,6 +42,10 @@ test('landing: CTA terlihat, hanya satu jalur masuk, tanpa scroll horizontal', a
   await expect(cta).toBeInViewport()
   await expect(page.getByRole('link', { name: 'Sudah punya akun' })).toHaveCount(0)
   await expect(page.getByRole('link', { name: 'Gantian, ke beranda' })).toBeVisible()
+  const video = page.locator('video.phone-screen')
+  await expect(video).toBeVisible()
+  await expect.poll(() => video.evaluate((v: HTMLVideoElement) => v.readyState >= 2 && v.videoWidth > 0)).toBe(true)
+  await expect(page.locator('footer')).not.toContainText('Gantian')
   expect(await noOverflow(page)).toBe(true)
   await cta.click()
   await expect(page).toHaveURL(/\/masuk\?daftar=1/)
@@ -303,4 +307,12 @@ test('foto bukti gagal dimuat: tampil pesan, bukan gambar rusak', async ({ page 
   await page.goto('/')
   await page.getByRole('tab', { name: /Konfirmasi/ }).click()
   await expect(page.getByText('Foto bukti tidak bisa dimuat.')).toBeVisible()
+})
+
+test('video demo: tidak autoplay dan tampil kontrol kalau pengguna minta animasi dikurangi', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' })
+  await page.goto('/')
+  const v = page.locator('video.phone-screen')
+  await expect.poll(() => v.evaluate((e: HTMLVideoElement) => e.controls)).toBe(true)
+  expect(await v.evaluate((e: HTMLVideoElement) => e.paused)).toBe(true)
 })

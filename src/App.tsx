@@ -13,7 +13,6 @@ import Forgot from './pages/Forgot'
 export function Footer() {
   return (
     <footer className="footer caption">
-      <span>Gantian</span>
       <Link to="/privasi">Kebijakan privasi</Link>
     </footer>
   )
