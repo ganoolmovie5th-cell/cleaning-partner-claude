@@ -31,7 +31,6 @@ export default function Landing() {
           </div>
           <figure className="phone">
             <DemoVideo />
-            <figcaption className="caption muted">Tampilan setelah masuk. 28 detik, tanpa suara.</figcaption>
           </figure>
         </section>
 
