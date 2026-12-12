@@ -3,7 +3,7 @@ import { Link, useNavigate } from 'react-router-dom'
 import type { Session } from '@supabase/supabase-js'
 import { supabase } from '../supabase'
 import { useMeta } from '../meta'
-import Logo from '../Logo'
+import AuthLayout from '../AuthLayout'
 import { PasswordField, PasswordRules } from '../PasswordField'
 import { passwordOk } from '../password'
 
@@ -22,18 +22,13 @@ export default function Reset({ session }: { session: Session | null }) {
   }
 
   if (!session) return (
-    <main className="page">
-      <Logo />
-      <h2>Link tidak valid</h2>
-      <p className="muted">Link reset sudah kedaluwarsa atau sudah dipakai. Minta link baru dari halaman masuk.</p>
-      <div><Link className="btn" to="/masuk">Ke halaman masuk</Link></div>
-    </main>
+    <AuthLayout title="Link tidak valid" subtitle="Link reset sudah kedaluwarsa atau sudah dipakai. Minta link baru dari halaman masuk.">
+      <Link className="btn" to="/lupa">Minta link baru</Link>
+    </AuthLayout>
   )
   return (
-    <main className="page">
-      <Logo />
-      <h2>Buat kata sandi baru</h2>
-      <form className="card" onSubmit={submit}>
+    <AuthLayout title="Buat kata sandi baru" subtitle="Setelah disimpan, kamu langsung masuk.">
+      <form className="stack auth-form" onSubmit={submit}>
         <PasswordField label="Kata sandi baru" value={password} onChange={setPassword} autoComplete="new-password" />
         <PasswordRules value={password} />
         <PasswordField label="Ulangi kata sandi" value={confirm} onChange={setConfirm} autoComplete="new-password" />
@@ -41,6 +36,6 @@ export default function Reset({ session }: { session: Session | null }) {
         {err && <p className="error" role="alert">{err}</p>}
         <button className="btn" disabled={!passwordOk(password) || confirm !== password}>Simpan kata sandi</button>
       </form>
-    </main>
+    </AuthLayout>
   )
 }

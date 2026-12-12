@@ -2,7 +2,7 @@ import { FormEvent, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { supabase } from '../supabase'
 import { useMeta } from '../meta'
-import Logo from '../Logo'
+import AuthLayout from '../AuthLayout'
 import { Icon } from '../Icon'
 
 export default function Forgot() {
@@ -33,39 +33,31 @@ export default function Forgot() {
     setSent(ident.trim()); setBusy(false)
   }
 
+  const back = <Link className="linkbtn strong back" to="/masuk"><Icon name="back" size={16} stroke={2.5} />Kembali ke halaman masuk</Link>
+  if (sent) return (
+    <AuthLayout title="Cek emailmu" footer={back}>
+      <div className="sent" role="status">
+        <div className="sent-icon"><Icon name="mail" size={30} /></div>
+        <p className="muted">Kalau <span className="email">{sent}</span> terdaftar, kami sudah mengirim link untuk membuat kata sandi baru.</p>
+        <ol>
+          <li>Buka email dari Supabase Auth. Kalau tidak ada, cek folder Spam atau Promosi.</li>
+          <li>Klik link di dalamnya dalam 1 jam.</li>
+          <li>Buat kata sandi baru, lalu kamu langsung masuk.</li>
+        </ol>
+        <button type="button" className="btn ghost" onClick={() => setSent('')}>Belum dapat email? Kirim ulang</button>
+      </div>
+    </AuthLayout>
+  )
   return (
-    <main className="page">
-      <Logo />
-      {sent ? (
-        <div className="card sent" role="status">
-          <div className="sent-icon"><Icon name="mail" size={30} /></div>
-          <h2>Cek emailmu</h2>
-          <p className="muted">Kalau <span className="email">{sent}</span> terdaftar, kami sudah mengirim link untuk membuat kata sandi baru.</p>
-          <ol>
-            <li>Buka email dari Supabase Auth. Kalau tidak ada, cek folder Spam atau Promosi.</li>
-            <li>Klik link di dalamnya dalam 1 jam.</li>
-            <li>Buat kata sandi baru, lalu kamu langsung masuk.</li>
-          </ol>
-          <Link className="btn" to="/masuk">Kembali ke halaman masuk</Link>
-          <button type="button" className="linkbtn" onClick={() => setSent('')}>Belum dapat email? Kirim ulang</button>
+    <AuthLayout title="Lupa kata sandi" subtitle="Masukkan email atau username. Kami kirim link untuk membuat kata sandi baru ke email akunmu." footer={back}>
+      <form className="stack auth-form" onSubmit={submit}>
+        <div className="field">
+          <label htmlFor="f">Email atau username</label>
+          <input id="f" required autoCapitalize="none" autoComplete="username" value={ident} onChange={(e) => setIdent(e.target.value)} />
         </div>
-      ) : (
-        <>
-          <div className="stack">
-            <h2>Lupa kata sandi</h2>
-            <p className="muted">Masukkan email atau username. Kami kirim link untuk membuat kata sandi baru ke email akunmu.</p>
-          </div>
-          <form className="card" onSubmit={submit}>
-            <div className="field">
-              <label htmlFor="f">Email atau username</label>
-              <input id="f" required autoCapitalize="none" autoComplete="username" value={ident} onChange={(e) => setIdent(e.target.value)} />
-            </div>
-            {err && <p className="error" role="alert">{err}</p>}
-            <button className="btn" disabled={busy}>{busy ? 'Sebentar...' : 'Kirim link'}</button>
-          </form>
-          <Link className="btn ghost" to="/masuk">Kembali ke halaman masuk</Link>
-        </>
-      )}
-    </main>
+        {err && <p className="error" role="alert">{err}</p>}
+        <button className="btn" disabled={busy}>{busy ? 'Sebentar...' : 'Kirim link'}</button>
+      </form>
+    </AuthLayout>
   )
 }

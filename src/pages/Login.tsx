@@ -3,7 +3,7 @@ import { Link, Navigate, useSearchParams } from 'react-router-dom'
 import type { Session } from '@supabase/supabase-js'
 import { configured, supabase } from '../supabase'
 import { useMeta } from '../meta'
-import Logo from '../Logo'
+import AuthLayout from '../AuthLayout'
 import { PasswordField, PasswordRules } from '../PasswordField'
 import { passwordOk } from '../password'
 
@@ -45,35 +45,32 @@ export default function Login({ session }: { session: Session | null }) {
     setBusy(false)
   }
 
+  const switchMode = () => { setSignup(!signup); setErr(''); setInfo(''); setPassword(''); setConfirm('') }
   return (
-    <main className="page">
-      <Logo />
-      <div className="stack">
-        <h2>{signup ? 'Buat akun' : 'Masuk'}</h2>
-        <p className="muted">{signup ? 'Tiap orang punya akun sendiri. Setelah itu kamu buat rumah atau gabung ke rumah partner.' : 'Selamat datang kembali.'}</p>
-      </div>
+    <AuthLayout
+      title={signup ? 'Buat akun' : 'Masuk'}
+      subtitle={signup ? 'Satu akun untuk tiap orang. Setelah daftar, kamu buat rumah atau gabung ke rumah partner.' : 'Selamat datang kembali. Masuk untuk lihat giliran hari ini.'}
+      footer={<p>{signup ? 'Sudah punya akun?' : 'Belum punya akun?'} <button type="button" className="linkbtn strong" onClick={switchMode}>{signup ? 'Masuk' : 'Daftar'}</button></p>}
+    >
       {!configured && <p className="notice">Situs ini belum tersambung ke database. Pemilik situs perlu mengisi VITE_SUPABASE_URL dan VITE_SUPABASE_ANON_KEY.</p>}
-      <div className="card">
-        <form className="stack" onSubmit={submit}>
-          <div className="field">
-            <label htmlFor="ident">{signup ? 'Email' : 'Email atau username'}</label>
-            <input id="ident" type={signup ? 'email' : 'text'} required autoComplete={signup ? 'email' : 'username'} autoCapitalize="none" value={ident} onChange={(e) => setIdent(e.target.value)} />
-          </div>
+      <form className="stack auth-form" onSubmit={submit}>
+        <div className="field">
+          <label htmlFor="ident">{signup ? 'Email' : 'Email atau username'}</label>
+          <input id="ident" type={signup ? 'email' : 'text'} required autoComplete={signup ? 'email' : 'username'} autoCapitalize="none" value={ident} onChange={(e) => setIdent(e.target.value)} />
+        </div>
+        <div className="stack tight">
           <PasswordField label="Kata sandi" value={password} onChange={setPassword} autoComplete={signup ? 'new-password' : 'current-password'} />
-          {signup && <>
-            <PasswordRules value={password} />
-            <PasswordField label="Ulangi kata sandi" value={confirm} onChange={setConfirm} autoComplete="new-password" />
-            {mismatch && <p className="error" role="alert">Kata sandi belum sama.</p>}
-          </>}
-          {!signup && <Link className="linkbtn" style={{ justifySelf: 'start' }} to="/lupa">Lupa kata sandi?</Link>}
-          {err && <p className="error" role="alert">{err}</p>}
-          {info && <p className="notice" role="status">{info}</p>}
-          <button className="btn" disabled={!canSubmit}>{busy ? 'Sebentar...' : signup ? 'Daftar' : 'Masuk'}</button>
-        </form>
-      </div>
-      <button className="btn ghost" onClick={() => { setSignup(!signup); setErr(''); setInfo(''); setPassword(''); setConfirm('') }}>
-        {signup ? 'Sudah punya akun? Masuk' : 'Belum punya akun? Daftar'}
-      </button>
-    </main>
+          {!signup && <Link className="linkbtn small-link" to="/lupa">Lupa kata sandi?</Link>}
+        </div>
+        {signup && <>
+          <PasswordRules value={password} />
+          <PasswordField label="Ulangi kata sandi" value={confirm} onChange={setConfirm} autoComplete="new-password" />
+          {mismatch && <p className="error" role="alert">Kata sandi belum sama.</p>}
+        </>}
+        {err && <p className="error" role="alert">{err}</p>}
+        {info && <p className="notice" role="status">{info}</p>}
+        <button className="btn" disabled={!canSubmit}>{busy ? 'Sebentar...' : signup ? 'Daftar' : 'Masuk'}</button>
+      </form>
+    </AuthLayout>
   )
 }

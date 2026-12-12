@@ -10,9 +10,9 @@ import Home from './pages/Home'
 import Reset from './pages/Reset'
 import Forgot from './pages/Forgot'
 
-export function Footer() {
+export function Footer({ wide = false }: { wide?: boolean }) {
   return (
-    <footer className="footer caption">
+    <footer className={`footer caption ${wide ? 'lp-wrap lp-footer' : ''}`}>
       <Link to="/privasi">Kebijakan privasi</Link>
     </footer>
   )

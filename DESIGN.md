@@ -20,6 +20,12 @@ colors:
   avatar-hair: "#3B2A24"
   on-error: "#FFFFFF"
 typography:
+  hero:
+    fontFamily: Nunito
+    fontSize: 52px
+    fontWeight: "800"
+    lineHeight: 58px
+    letterSpacing: -0.025em
   display:
     fontFamily: Nunito
     fontSize: 40px
@@ -58,6 +64,7 @@ spacing:
   md: 16px
   lg: 24px
   xl: 40px
+  xxl: 72px
 motion:
   fast: 150ms
   base: 240ms
@@ -117,11 +124,11 @@ Gantian is a shared chore rota for two people. The tone is calm and fair, like a
 
 ## Typography
 
-Nunito throughout. Rounded terminals feel friendly without being childish. Weight 800 for headings, 500 for body. Never go below 13px.
+Nunito throughout. Rounded terminals feel friendly without being childish. Weight 800 for headings, 500 for body. `hero` is only for the landing headline on wide screens and drops to `display` on phones. Never go below 13px.
 
 ## Layout
 
-Single column, max width 640px, centered. Four tabs, each with an icon: Tugas (the rota), Konfirmasi (everything waiting on you), Riwayat (fairness count plus history), Rumah (house name, members, invite code, logout). The tab bar sits under the header and sticks to the top on every screen size, so the menu always comes before the content. The logo mark replaces the wordmark at top left and links home. Touch targets are at least 44px. Only the house owner sees add, edit and delete controls.
+Three widths. App screens: single column, max 640px. Auth screens (masuk, daftar, lupa, reset): one 420px column centered both ways in the viewport, logo on top, then a single card holding title, subtitle and form; the mode switch sits under the card as a small text link, never a second big button. Landing: 1040px grid shared by header, hero, steps and footer so every edge lines up. Hero is two columns from 900px (copy left, phone right, vertically centered, phone capped so the whole hero fits one screen). Steps are four equal cards from 900px, two from 600px, one below. Section gaps use `spacing.xxl`. Footer has a top border and aligns with the grid. Four tabs, each with an icon: Tugas (the rota), Konfirmasi (everything waiting on you), Riwayat (fairness count plus history), Rumah (house name, members, invite code, logout). The tab bar sits under the header and sticks to the top on every screen size, so the menu always comes before the content. The logo mark replaces the wordmark at top left and links home. Touch targets are at least 44px. Only the house owner sees add, edit and delete controls.
 
 ## Elevation & Depth
 

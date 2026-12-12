@@ -38,7 +38,7 @@ test('landing: CTA terlihat, hanya satu jalur masuk, tanpa scroll horizontal', a
   const errors: string[] = []
   page.on('pageerror', (e) => errors.push(e.message))
   await page.goto('/')
-  const cta = page.getByRole('link', { name: 'Mulai berdua' })
+  const cta = page.getByRole('link', { name: 'Mulai berdua' }).first()
   await expect(cta).toBeInViewport()
   await expect(page.getByRole('link', { name: 'Sudah punya akun' })).toHaveCount(0)
   await expect(page.getByRole('link', { name: 'Gantian, ke beranda' })).toBeVisible()
