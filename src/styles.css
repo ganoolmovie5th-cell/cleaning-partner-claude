@@ -292,3 +292,4 @@ details.plain[open] > summary { margin-bottom: var(--spacing-sm); }
   .phone-screen { width: auto; height: min(620px, calc(100dvh - 180px)); }
   .lp-step-grid { grid-template-columns: repeat(4, 1fr); }
 }
+details.add:not([open]), details.plain:not([open]) { gap: 0; }
