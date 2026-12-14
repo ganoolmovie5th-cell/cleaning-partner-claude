@@ -6,8 +6,10 @@ import { useMeta } from '../meta'
 import AuthLayout from '../AuthLayout'
 import { PasswordField, PasswordRules } from '../PasswordField'
 import { passwordOk } from '../password'
+import { usePrefs } from '../i18n'
 
 export default function Reset({ session }: { session: Session | null }) {
+  const { t } = usePrefs()
   useMeta('Kata sandi baru | Gantian', 'Buat kata sandi baru untuk akun Gantian kamu.', true)
   const nav = useNavigate()
   const [password, setPassword] = useState('')
@@ -22,19 +24,19 @@ export default function Reset({ session }: { session: Session | null }) {
   }
 
   if (!session) return (
-    <AuthLayout title="Link tidak valid" subtitle="Link reset sudah kedaluwarsa atau sudah dipakai. Minta link baru dari halaman masuk.">
-      <Link className="btn" to="/lupa">Minta link baru</Link>
+    <AuthLayout title={t('Link tidak valid')} subtitle={t('Link reset sudah kedaluwarsa atau sudah dipakai. Minta link baru dari halaman masuk.')}>
+      <Link className="btn" to="/lupa">{t('Minta link baru')}</Link>
     </AuthLayout>
   )
   return (
-    <AuthLayout title="Buat kata sandi baru" subtitle="Setelah disimpan, kamu langsung masuk.">
+    <AuthLayout title={t('Buat kata sandi baru')} subtitle={t('Setelah disimpan, kamu langsung masuk.')}>
       <form className="stack auth-form" onSubmit={submit}>
-        <PasswordField label="Kata sandi baru" value={password} onChange={setPassword} autoComplete="new-password" />
+        <PasswordField label={t('Kata sandi baru')} value={password} onChange={setPassword} autoComplete="new-password" />
         <PasswordRules value={password} />
-        <PasswordField label="Ulangi kata sandi" value={confirm} onChange={setConfirm} autoComplete="new-password" />
-        {confirm !== '' && confirm !== password && <p className="error" role="alert">Kata sandi belum sama.</p>}
+        <PasswordField label={t('Ulangi kata sandi')} value={confirm} onChange={setConfirm} autoComplete="new-password" />
+        {confirm !== '' && confirm !== password && <p className="error" role="alert">{t('Kata sandi belum sama.')}</p>}
         {err && <p className="error" role="alert">{err}</p>}
-        <button className="btn" disabled={!passwordOk(password) || confirm !== password}>Simpan kata sandi</button>
+        <button className="btn" disabled={!passwordOk(password) || confirm !== password}>{t('Simpan kata sandi')}</button>
       </form>
     </AuthLayout>
   )

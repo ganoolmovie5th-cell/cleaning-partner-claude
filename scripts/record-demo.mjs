@@ -12,10 +12,10 @@ const st = {
     { user_id: DIA, display_name: 'Nadia', username: 'nadia', role: 'member', gender: 'cewek', username_changed: false },
   ],
   chores: [
-    { id: 'c1', name: 'Menyapu', turn_user: ME, status: 'todo', proof_path: null, skip_reason: null, pending_turn: null },
-    { id: 'c3', name: 'Buang sampah', turn_user: DIA, status: 'awaiting', proof_path: 'h/c3/demo.jpg', skip_reason: null, pending_turn: null },
-    { id: 'c2', name: 'Cuci piring', turn_user: DIA, status: 'todo', proof_path: null, skip_reason: null, pending_turn: null },
-    { id: 'c4', name: 'Beli galon', turn_user: ME, status: 'todo', proof_path: null, skip_reason: null, pending_turn: null },
+    { id: 'c1', name: 'Menyapu', turn_user: ME, status: 'todo', proof_path: null, skip_reason: null, pending_turn: null, status_since: new Date().toISOString() },
+    { id: 'c3', name: 'Buang sampah', turn_user: DIA, status: 'awaiting', proof_path: 'h/c3/demo.jpg', skip_reason: null, pending_turn: null, status_since: new Date().toISOString() },
+    { id: 'c2', name: 'Cuci piring', turn_user: DIA, status: 'todo', proof_path: null, skip_reason: null, pending_turn: null, status_since: new Date().toISOString() },
+    { id: 'c4', name: 'Beli galon', turn_user: ME, status: 'todo', proof_path: null, skip_reason: null, pending_turn: null, status_since: new Date().toISOString() },
   ],
   logs: [
     { id: 'l1', chore_name: 'Cuci piring', done_by: ME, confirmed_by: DIA, created_at: day(0.2), kind: 'done', proof_path: null, note: null },
@@ -57,6 +57,7 @@ await page.route('**/rest/v1/households*', (r) => r.fulfill(json(st.house)))
 await page.route('**/rest/v1/members*', (r) => r.fulfill(json(st.members)))
 await page.route('**/rest/v1/chores*', (r) => r.fulfill(json(st.chores)))
 await page.route('**/rest/v1/logs*', (r) => r.fulfill(json(st.logs)))
+await page.route('**/rest/v1/comments*', (r) => r.fulfill(json([])))
 await page.route('**/rest/v1/rpc/*', (r) => { const fn = new URL(r.request().url()).pathname.split('/').pop(); rpc[fn]?.(JSON.parse(r.request().postData() || '{}')); r.fulfill(json(null)) })
 await page.route('**/storage/v1/object/sign/**', (r) => r.request().method() === 'POST'
   ? r.fulfill(json({ signedURL: '/object/sign/proofs/demo.jpg?token=t' }))

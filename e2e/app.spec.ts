@@ -6,7 +6,7 @@ const members = [
   { user_id: OWNER, display_name: 'Aku', username: 'aku', role: 'owner', gender: 'cowok', username_changed: false },
   { user_id: PARTNER, display_name: 'Dia', username: 'dia', role: 'member', gender: 'cewek', username_changed: true },
 ]
-const C = { proof_path: null, skip_reason: null, pending_turn: null }
+const C = { proof_path: null, skip_reason: null, pending_turn: null, status_since: new Date().toISOString() }
 const chores = [
   { id: 'c1', name: 'Menyapu', turn_user: OWNER, status: 'todo', ...C },
   { id: 'c2', name: 'Cuci piring', turn_user: PARTNER, status: 'todo', ...C },
@@ -15,7 +15,7 @@ const chores = [
 const openCard = (page: Page, name: string) => page.locator('details.chore summary').filter({ has: page.getByRole('heading', { name, exact: true }) }).click()
 const noOverflow = (page: Page) => page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)
 
-async function mock(page: Page, me: string, mem: unknown[] = members, ch: unknown[] = chores, lg: unknown[] = []) {
+async function mock(page: Page, me: string, mem: unknown[] = members, ch: unknown[] = chores, lg: unknown[] = [], cm: unknown[] = []) {
   await page.addInitScript(([id]) => {
     localStorage.setItem('sb-localhost-auth-token', JSON.stringify({
       access_token: 'x.y.z', refresh_token: 'r', token_type: 'bearer', expires_in: 86400,
@@ -28,6 +28,7 @@ async function mock(page: Page, me: string, mem: unknown[] = members, ch: unknow
   await page.route('**/rest/v1/members*', (r) => r.fulfill(json(mem)))
   await page.route('**/rest/v1/chores*', (r) => r.fulfill(json(ch)))
   await page.route('**/rest/v1/logs*', (r) => r.fulfill(json(lg)))
+  await page.route('**/rest/v1/comments*', (r) => r.fulfill(json(cm)))
   await page.route('**/storage/v1/object/sign/**', (r) => r.fulfill(json({ signedURL: '/object/sign/proofs/x.jpg?token=t' })))
   await page.route('**/storage/v1/object/sign/proofs/x.jpg*', (r) => r.fulfill({ path: 'public/og.png' }))
   await page.route('**/storage/v1/object/proofs/**', (r) => { calls.push('upload:' + new URL(r.request().url()).pathname.split('/proofs/')[1]); r.fulfill(json({ Key: 'x' })) })
@@ -350,4 +351,80 @@ test('video demo: tidak autoplay dan tampil kontrol kalau pengguna minta animasi
   const v = page.locator('video.phone-screen')
   await expect.poll(() => v.evaluate((e: HTMLVideoElement) => e.controls)).toBe(true)
   expect(await v.evaluate((e: HTMLVideoElement) => e.paused)).toBe(true)
+})
+
+test('tugas basi: banner, label hari, naik ke atas', async ({ page }) => {
+  const old = new Date(Date.now() - 4 * 86400000).toISOString()
+  const ch = [
+    { id: 'c1', name: 'Menyapu', turn_user: PARTNER, status: 'todo', ...C },
+    { id: 'c2', name: 'Buang sampah', turn_user: PARTNER, status: 'todo', ...C, status_since: old },
+  ]
+  await mock(page, OWNER, members, ch)
+  await page.goto('/')
+  await expect(page.getByRole('status').filter({ hasText: /1 tugas tertahan 3 hari/ })).toBeVisible()
+  await expect(page.getByText('Belum dikerjakan 4 hari')).toBeVisible()
+  await expect(page.locator('details.chore h3').first()).toHaveText('Buang sampah')
+})
+
+test('catatan: tulis, lihat jumlah, hapus milik sendiri saja', async ({ page }) => {
+  const cm = [
+    { id: 'n1', chore_id: 'c1', author: PARTNER, body: 'sabunnya habis', created_at: new Date().toISOString() },
+    { id: 'n2', chore_id: 'c1', author: OWNER, body: 'oke nanti beli', created_at: new Date().toISOString() },
+  ]
+  const calls = await mock(page, OWNER, members, chores, [], cm)
+  await page.goto('/')
+  await expect(page.getByLabel('2 catatan')).toBeVisible()
+  await openCard(page, 'Menyapu')
+  await expect(page.getByText('sabunnya habis')).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Hapus catatan' })).toHaveCount(1)
+  const card = page.locator('details.chore[open]')
+  await card.getByLabel('Tulis catatan').fill('jangan lupa lap meja')
+  await card.getByRole('button', { name: 'Kirim', exact: true }).click()
+  await expect.poll(() => calls).toContain('add_comment')
+  await page.getByRole('button', { name: 'Hapus catatan' }).click()
+  await expect.poll(() => calls).toContain('delete_comment')
+})
+
+test('kembalikan tugas dengan alasan: reject_done lalu alasan jadi catatan', async ({ page }) => {
+  const ch = [{ id: 'a1', name: 'Cuci piring', turn_user: OWNER, status: 'awaiting', ...C }]
+  const calls = await mock(page, PARTNER, members, ch)
+  await page.goto('/')
+  await page.getByRole('tab', { name: /Konfirmasi/ }).click()
+  await page.getByRole('button', { name: 'Belum selesai, kembalikan' }).click()
+  const dlg = page.getByRole('dialog', { name: 'Kembalikan tugas?' })
+  await dlg.getByLabel('Alasan (opsional)').fill('masih berminyak')
+  await dlg.getByRole('button', { name: 'Kembalikan', exact: true }).click()
+  await expect.poll(() => calls).toEqual(expect.arrayContaining(['reject_done', 'add_comment']))
+})
+
+test('bahasa EN dan mode gelap dari landing, tersimpan setelah reload', async ({ page }) => {
+  await page.goto('/')
+  await expect(page.locator('html')).toHaveAttribute('data-theme', 'light')
+  await page.getByRole('button', { name: 'Ganti bahasa ke English' }).click()
+  await expect(page.getByRole('link', { name: 'Start together' }).first()).toBeVisible()
+  await expect(page.locator('html')).toHaveAttribute('lang', 'en')
+  await page.getByRole('button', { name: 'Use dark mode' }).click()
+  await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark')
+  const bg = await page.evaluate(() => getComputedStyle(document.body).backgroundColor)
+  expect(bg).toBe('rgb(18, 23, 21)')
+  await page.reload()
+  await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark')
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Fair turns for house chores, no arguments.')
+  await page.goto('/masuk')
+  await expect(page.getByRole('heading', { name: 'Sign in' })).toBeVisible()
+})
+
+test('tab Rumah: pilih English, pesan error database ikut diterjemahkan', async ({ page }) => {
+  await mock(page, OWNER)
+  await page.goto('/')
+  await page.getByRole('tab', { name: 'Rumah' }).click()
+  await page.getByRole('radio', { name: 'English' }).click()
+  await expect(page.getByRole('tab', { name: 'Tasks' })).toBeVisible()
+  await page.unroute('**/rest/v1/rpc/*')
+  await page.route('**/rest/v1/rpc/*', (r) => r.fulfill({ status: 400, contentType: 'application/json', body: JSON.stringify({ message: 'Bukan giliran kamu' }) }))
+  await page.getByRole('tab', { name: 'Tasks' }).click()
+  await openCard(page, 'Menyapu')
+  await page.getByRole('button', { name: 'Slide when done' }).focus()
+  await page.keyboard.press('Enter')
+  await expect(page.getByRole('alert')).toHaveText("It's not your turn")
 })

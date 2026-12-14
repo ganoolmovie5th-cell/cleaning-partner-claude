@@ -1,6 +1,9 @@
 import { useEffect } from 'react'
+import { usePrefs } from './i18n'
 
-export function useMeta(title: string, description: string, noindex = false) {
+export function useMeta(rawTitle: string, rawDescription: string, noindex = false) {
+  const { t } = usePrefs()
+  const title = t(rawTitle), description = t(rawDescription)
   useEffect(() => {
     document.title = title
     const set = (sel: string, attr: string, val: string) => document.head.querySelector(sel)?.setAttribute(attr, val)

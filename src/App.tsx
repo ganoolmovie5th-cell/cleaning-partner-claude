@@ -9,11 +9,13 @@ import NotFound from './pages/NotFound'
 import Home from './pages/Home'
 import Reset from './pages/Reset'
 import Forgot from './pages/Forgot'
+import { usePrefs } from './i18n'
 
 export function Footer({ wide = false }: { wide?: boolean }) {
+  const { t } = usePrefs()
   return (
     <footer className={`footer caption ${wide ? 'lp-wrap lp-footer' : ''}`}>
-      <Link to="/privasi">Kebijakan privasi</Link>
+      <Link to="/privasi">{t('Kebijakan privasi')}</Link>
     </footer>
   )
 }

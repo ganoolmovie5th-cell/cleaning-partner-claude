@@ -19,6 +19,28 @@ colors:
   avatar-skin: "#F3C9A5"
   avatar-hair: "#3B2A24"
   on-error: "#FFFFFF"
+  warn-container: "#FCEBC7"
+  on-warn-container: "#5C3A00"
+  scrim: "#0B0F0E"
+  avatar-ink: "#1E2422"
+  dark-background: "#121715"
+  dark-surface: "#1A211E"
+  dark-surface-muted: "#242C29"
+  dark-on-surface: "#E6EBE8"
+  dark-on-surface-muted: "#A4AEA9"
+  dark-outline: "#36423D"
+  dark-primary: "#7FCBB8"
+  dark-on-primary: "#0B2A24"
+  dark-primary-container: "#1E3B35"
+  dark-on-primary-container: "#CBEBE2"
+  dark-secondary: "#F2A47F"
+  dark-on-secondary: "#3A1606"
+  dark-secondary-container: "#4A2A1C"
+  dark-on-secondary-container: "#F8DFD2"
+  dark-error: "#F2B8B5"
+  dark-on-error: "#601410"
+  dark-warn-container: "#4A3510"
+  dark-on-warn-container: "#FCE3A6"
 typography:
   hero:
     fontFamily: Nunito
@@ -102,6 +124,30 @@ components:
     typography: "{typography.caption}"
     rounded: "{rounded.full}"
     padding: 8px
+  chip-stale:
+    backgroundColor: "{colors.warn-container}"
+    textColor: "{colors.on-warn-container}"
+    typography: "{typography.caption}"
+    rounded: "{rounded.full}"
+    padding: 8px
+  chip-stale-dark:
+    backgroundColor: "{colors.dark-warn-container}"
+    textColor: "{colors.dark-on-warn-container}"
+    typography: "{typography.caption}"
+    rounded: "{rounded.full}"
+    padding: 8px
+  button-primary-dark:
+    backgroundColor: "{colors.dark-primary}"
+    textColor: "{colors.dark-on-primary}"
+    typography: "{typography.title}"
+    rounded: "{rounded.full}"
+    padding: 14px
+    height: 48px
+  card-dark:
+    backgroundColor: "{colors.dark-surface}"
+    textColor: "{colors.dark-on-surface}"
+    rounded: "{rounded.lg}"
+    padding: 16px
   chip-wait:
     backgroundColor: "{colors.secondary-container}"
     textColor: "{colors.on-secondary-container}"
@@ -120,7 +166,10 @@ Gantian is a shared chore rota for two people. The tone is calm and fair, like a
 - `secondary` (terracotta): states that wait on the partner, and the confirm action.
 - `background` and `surface`: warm paper behind white cards. `surface-muted` separates inactive blocks.
 - `error`: destructive actions and rejections only.
-- All text and background pairs meet WCAG AA.
+- `warn-container` / `on-warn-container` (amber): only for stale reminders, a task stuck 3 days or more. Amber is a nudge, not an error.
+- `scrim`: dialog backdrop in both modes.
+- Dark mode: every role has a `dark-` twin with the same name. Light is the default. The user can switch in the header (landing, auth) or in Rumah. Dark swaps the deep green for a soft mint and the terracotta for a peach so both stay readable on near-black. Photos and the logo stay unchanged.
+- All text and background pairs meet WCAG AA in both modes.
 
 ## Typography
 
@@ -144,7 +193,7 @@ Cards use `rounded.lg`, inputs `rounded.md`, buttons and chips `rounded.full`.
 
 ## Voice & Content Strategy
 
-Indonesian, informal, short. Say "giliran kamu", never "assigned". No blame wording. Empty states say what to do next.
+Indonesian by default, English as an option (same tone: casual, short, second person). Every UI string, including database error messages, has both versions. Say "giliran kamu", never "assigned". No blame wording. Empty states say what to do next.
 
 ## Components
 
@@ -157,6 +206,9 @@ Indonesian, informal, short. Say "giliran kamu", never "assigned". No blame word
 - Weekly summary: card at the top of Riwayat. One tile per person (avatar, count, change against last week) and a short list of facts. Skipped turns never count as work.
 - Demo video: 28-second screen recording of the real app with demo data, in a phone frame (10px on-surface border, 40px radius). Muted, looping, autoplay. With reduced motion it stays paused with controls. Landing goes two columns from 900px: copy left, phone right.
 - Logo: a broom on the primary tile, bristles in terracotta.
+- Stale reminder: a task in the same state for 3+ days gets an amber chip ("Belum dikerjakan 4 hari"), moves to the top of its group, and a banner above the list counts them.
+- Notes: a short thread inside the opened chore card. Both people can write, only the author can delete. The closed card shows a note count. Rejecting a done task asks for an optional reason that is saved as a note.
+- Prefs toggle: a pill with the language code (ID/EN) and a sun/moon icon button.
 - Add-task disclosure: a round plus icon that turns into a minus when open.
 - Chore card: collapsed by default (`<details>`), showing only the name, the status chip and a chevron, so long lists stay short. Tap to open the actions (photo, slider, skip, edit, delete). The add button sits at the top next to the summary line and opens a dialog. Changing whose turn it is becomes a proposal the partner approves in Konfirmasi.
 - Fairness bar: two stacked segments per chore, one per person, labeled with counts.

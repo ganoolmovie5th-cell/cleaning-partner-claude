@@ -1,4 +1,5 @@
 import type { Gender } from './types'
+import { usePrefs } from './i18n'
 
 export function Avatar({ gender, size = 28 }: { gender?: Gender | null; size?: number }) {
   const w = gender === 'cewek'
@@ -16,13 +17,14 @@ export function Avatar({ gender, size = 28 }: { gender?: Gender | null; size?: n
 }
 
 export function GenderPicker({ value, onChange, taken }: { value: Gender | null; onChange: (g: Gender) => void; taken?: Gender | null }) {
+  const { t } = usePrefs()
   return (
-    <div className="gender" role="radiogroup" aria-label="Karakter">
+    <div className="gender" role="radiogroup" aria-label={t('Karakter')}>
       {(['cowok', 'cewek'] as Gender[]).map((g) => (
         <button key={g} type="button" role="radio" aria-checked={value === g} disabled={taken === g} className="gender-opt" onClick={() => onChange(g)}>
           <Avatar gender={g} size={64} />
-          <span className="gender-name">{g === 'cowok' ? 'Cowok' : 'Cewek'}</span>
-          {taken === g && <span className="caption">Dipilih partner</span>}
+          <span className="gender-name">{g === 'cowok' ? t('Cowok') : t('Cewek')}</span>
+          {taken === g && <span className="caption">{t('Dipilih partner')}</span>}
         </button>
       ))}
     </div>

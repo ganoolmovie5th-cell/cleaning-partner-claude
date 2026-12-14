@@ -1,9 +1,11 @@
 import { CSSProperties, useRef, useState } from 'react'
 import { Icon } from './Icon'
+import { usePrefs } from './i18n'
 
 const THUMB = 48 // thumb 40px + 4px padding tiap sisi
 
-export default function Slide({ label, doneLabel = 'Terkirim', onDone, tone = 'primary' }: { label: string; doneLabel?: string; onDone: () => void; tone?: 'primary' | 'secondary' }) {
+export default function Slide({ label, doneLabel, onDone, tone = 'primary' }: { label: string; doneLabel?: string; onDone: () => void; tone?: 'primary' | 'secondary' }) {
+  const { t } = usePrefs()
   const track = useRef<HTMLDivElement>(null)
   const start = useRef<number | null>(null)
   const [x, setX] = useState(0)
@@ -38,7 +40,7 @@ export default function Slide({ label, doneLabel = 'Terkirim', onDone, tone = 'p
         <span className="shimmer">{label}</span>
         <span className="hint" aria-hidden="true"><Icon name="chevron" size={16} stroke={3} /><Icon name="chevron" size={16} stroke={3} /><Icon name="chevron" size={16} stroke={3} /></span>
       </div>
-      <div className="slide-done" aria-live="polite">{done ? doneLabel : ''}</div>
+      <div className="slide-done" aria-live="polite">{done ? doneLabel ?? t('Terkirim') : ''}</div>
       <button
         type="button"
         aria-label={label}

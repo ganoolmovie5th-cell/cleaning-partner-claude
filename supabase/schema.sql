@@ -343,6 +343,52 @@ begin
   if not found then raise exception 'Tidak ada permintaan lewati'; end if;
 end $$;
 
+-- ===== v5: pengingat tugas basi + catatan per tugas =====
+alter table chores add column if not exists status_since timestamptz not null default now();
+
+-- Catat waktu setiap kali status atau giliran berubah. Dipakai untuk menandai tugas yang tertahan lama.
+create or replace function touch_status_since() returns trigger
+language plpgsql as $$
+begin
+  if new.status is distinct from old.status or new.turn_user is distinct from old.turn_user then
+    new.status_since := now();
+  end if;
+  return new;
+end $$;
+drop trigger if exists chores_status_since on chores;
+create trigger chores_status_since before update on chores for each row execute function touch_status_since();
+
+create table if not exists comments (
+  id uuid primary key default gen_random_uuid(),
+  household_id uuid not null references households on delete cascade,
+  chore_id uuid not null references chores on delete cascade,
+  author uuid not null references auth.users on delete cascade,
+  body text not null check (char_length(body) between 1 and 300),
+  created_at timestamptz not null default now()
+);
+create index if not exists comments_chore_idx on comments (chore_id, created_at);
+alter table comments enable row level security;
+drop policy if exists cm_select on comments;
+create policy cm_select on comments for select to authenticated using (household_id = my_household());
+revoke all on comments from anon, authenticated;
+grant select on comments to authenticated;
+
+create or replace function add_comment(c_id uuid, body text) returns void
+language plpgsql security definer set search_path = public as $$
+declare hid uuid := my_household();
+begin
+  if char_length(trim(coalesce(body, ''))) = 0 then raise exception 'Catatan masih kosong'; end if;
+  if not exists (select 1 from chores where id = c_id and household_id = hid) then raise exception 'Tugas tidak ditemukan'; end if;
+  insert into comments (household_id, chore_id, author, body) values (hid, c_id, auth.uid(), left(trim(body), 300));
+end $$;
+
+create or replace function delete_comment(cm_id uuid) returns void
+language plpgsql security definer set search_path = public as $$
+begin
+  delete from comments where id = cm_id and author = auth.uid() and household_id = my_household();
+  if not found then raise exception 'Hanya penulis yang bisa menghapus catatan'; end if;
+end $$;
+
 revoke execute on all functions in schema public from public, anon;
 grant execute on all functions in schema public to authenticated;
 grant execute on function email_for_username(text) to anon;
