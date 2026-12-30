@@ -34,3 +34,11 @@ Di Supabase, Authentication > URL Configuration: isi Site URL dengan domain itu.
 1. `npm run build && npm run preview -- --port 4399`
 2. Di terminal lain: `node scripts/record-demo.mjs` (hasil: `/tmp/demo-video/raw.webm`)
 3. Ubah ke MP4 dengan ffmpeg: `ffmpeg -ss 0.8 -i /tmp/demo-video/raw.webm -an -c:v libx264 -pix_fmt yuv420p -crf 22 -movflags +faststart public/demo.mp4`
+
+## QA
+
+```bash
+./node_modules/.bin/tsc --noEmit
+npm run build
+npm run test:e2e
+```
