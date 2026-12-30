@@ -19,7 +19,7 @@ Halaman `/lupa` mengirim link reset ke email akun, lalu `/reset` meminta kata sa
 ## Deploy di Vercel
 
 Import repo, framework Vite. Tambah env `VITE_SUPABASE_URL` dan `VITE_SUPABASE_ANON_KEY`.
-Setelah dapat domain, ganti `https://cleaning-partner-claude.vercel.app` di `index.html`, `public/robots.txt`, dan `public/sitemap.xml`.
+Domain produksi: `https://www.gantian.web.id`. URL ini dipakai di `index.html` (canonical, og:image), `public/robots.txt`, dan `public/sitemap.xml`.
 Di Supabase, Authentication > URL Configuration: isi Site URL dengan domain itu.
 
 ## Tes
