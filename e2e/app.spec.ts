@@ -90,6 +90,19 @@ test('404 dan privasi', async ({ page }) => {
   await expect(page).toHaveTitle(/privasi/i)
 })
 
+test('SEO: judul, deskripsi dan canonical berbeda per halaman yang boleh diindeks', async ({ page }) => {
+  const seen = new Map<string, string>()
+  for (const path of ['/', '/masuk', '/privasi']) {
+    await page.goto(path)
+    await expect(page.locator('link[rel="canonical"]')).toHaveAttribute('href', `https://www.gantian.web.id${path}`)
+    const title = await page.title()
+    const desc = (await page.locator('meta[name="description"]').getAttribute('content')) ?? ''
+    expect(seen.has(title), `judul ganda di ${path}: ${title}`).toBe(false)
+    expect(seen.has(desc), `deskripsi ganda di ${path}`).toBe(false)
+    seen.set(title, path)
+    seen.set(desc, path)
+  }
+})
 test('pemilik: kartu tertutup, tombol tambah di atas membuka popup, geser selesai', async ({ page }) => {
   const calls = await mock(page, OWNER)
   await page.goto('/')
