@@ -42,3 +42,5 @@ Di Supabase, Authentication > URL Configuration: isi Site URL dengan domain itu.
 npm run build
 npm run test:e2e
 ```
+
+Rute klien (`/`, `/masuk`, `/lupa`, `/reset`, `/privasi`) di-rewrite ke `index.html` lewat `vercel.json`. Rute lain jatuh ke `404.html` (salinan `index.html`, dibuat saat build), jadi status HTTP-nya 404 dan React Router tetap menampilkan halaman NotFound. Tambah rute baru di `App.tsx` berarti tambah juga di `vercel.json`.
